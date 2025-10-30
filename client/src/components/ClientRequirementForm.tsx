@@ -5,12 +5,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Upload, FileText, Trash2, Plus, CheckCircle } from "lucide-react";
+import { Plus, CheckCircle, FileText, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { useLocation } from "wouter";
+import FileUpload from "@/components/FileUpload";
 
 export default function ClientRequirementForm() {
   const { toast } = useToast();
@@ -107,16 +108,10 @@ export default function ClientRequirementForm() {
     setTags(tags.filter(tag => tag !== tagToRemove));
   };
 
-  const handleFileUpload = () => {
-    toast({
-      title: "功能提示",
-      description: "文件上传功能已集成对象存储系统，可通过API上传文档",
-    });
-    // 简化演示：添加示例文档
-    const mockFile = `需求文档_${Date.now()}.pdf`;
+  const handleFilesChange = (files: string[]) => {
     setRequirements(prev => ({
       ...prev,
-      documents: [...prev.documents, mockFile]
+      documents: files
     }));
   };
 
@@ -249,43 +244,11 @@ export default function ClientRequirementForm() {
 
         <div className="space-y-2">
           <Label>相关文档</Label>
-          <div className="border-2 border-dashed border-muted-foreground/25 rounded-lg p-4">
-            <div className="flex flex-col items-center gap-2 text-center">
-              <Upload className="w-8 h-8 text-muted-foreground" />
-              <div>
-                <Button variant="outline" onClick={handleFileUpload} data-testid="button-upload">
-                  <Upload className="w-4 h-4 mr-2" />
-                  上传文档
-                </Button>
-                <p className="text-xs text-muted-foreground mt-1">
-                  支持 PDF、Word、Excel 等格式（已集成对象存储）
-                </p>
-              </div>
-            </div>
-          </div>
-          
-          {requirements.documents.length > 0 && (
-            <div className="space-y-1 mt-2">
-              {requirements.documents.map((doc, index) => (
-                <div key={index} className="flex items-center justify-between p-2 border rounded">
-                  <span className="text-sm">{doc}</span>
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    onClick={() => {
-                      setRequirements(prev => ({
-                        ...prev,
-                        documents: prev.documents.filter((_, i) => i !== index)
-                      }));
-                    }}
-                    data-testid={`button-remove-doc-${index}`}
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </Button>
-                </div>
-              ))}
-            </div>
-          )}
+          <FileUpload 
+            onFilesChange={handleFilesChange}
+            maxFiles={5}
+            accept=".pdf,.doc,.docx,.xls,.xlsx"
+          />
         </div>
 
         <div className="space-y-2">
