@@ -9,11 +9,29 @@ import {
   type InsertTaskOutput,
   type KnowledgeBase,
   type InsertKnowledgeBase,
+  type User,
+  type InsertUser,
+  type Role,
+  type InsertRole,
+  type Permission,
+  type InsertPermission,
+  type AiModel,
+  type InsertAiModel,
+  type SystemSetting,
+  type InsertSystemSetting,
+  type AuditLog,
+  type InsertAuditLog,
   projects,
   requirements,
   agentTasks,
   taskOutputs,
-  knowledgeBase
+  knowledgeBase,
+  users,
+  roles,
+  permissions,
+  aiModels,
+  systemSettings,
+  auditLogs
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
@@ -44,6 +62,27 @@ export interface IStorage {
   // Knowledge Base
   createKnowledgeBase(kb: InsertKnowledgeBase): Promise<KnowledgeBase>;
   getAllKnowledgeBase(): Promise<KnowledgeBase[]>;
+
+  // AI Models
+  createAiModel(model: InsertAiModel): Promise<AiModel>;
+  getAllAiModels(): Promise<AiModel[]>;
+  getAiModel(id: number): Promise<AiModel | undefined>;
+  updateAiModel(id: number, data: Partial<AiModel>): Promise<void>;
+  deleteAiModel(id: number): Promise<void>;
+  getDefaultAiModel(): Promise<AiModel | undefined>;
+  setDefaultAiModel(id: number): Promise<void>;
+
+  // System Settings
+  createSystemSetting(setting: InsertSystemSetting): Promise<SystemSetting>;
+  getAllSystemSettings(): Promise<SystemSetting[]>;
+  getSystemSetting(key: string): Promise<SystemSetting | undefined>;
+  updateSystemSetting(key: string, value: string): Promise<void>;
+  deleteSystemSetting(key: string): Promise<void>;
+
+  // Audit Logs
+  createAuditLog(log: InsertAuditLog): Promise<AuditLog>;
+  getAllAuditLogs(limit?: number): Promise<AuditLog[]>;
+  getAuditLogsByUser(userId: number, limit?: number): Promise<AuditLog[]>;
 }
 
 export class DbStorage implements IStorage {
@@ -76,7 +115,7 @@ export class DbStorage implements IStorage {
 
   // Requirements
   async createRequirement(requirement: InsertRequirement): Promise<Requirement> {
-    const [created] = await db.insert(requirements).values(requirement).returning();
+    const [created] = await db.insert(requirements).values([requirement]).returning();
     return created;
   }
 
@@ -89,7 +128,7 @@ export class DbStorage implements IStorage {
 
   // Agent Tasks
   async createAgentTask(task: InsertAgentTask): Promise<AgentTask> {
-    const [created] = await db.insert(agentTasks).values(task).returning();
+    const [created] = await db.insert(agentTasks).values([task]).returning();
     return created;
   }
 
@@ -144,12 +183,94 @@ export class DbStorage implements IStorage {
 
   // Knowledge Base
   async createKnowledgeBase(kb: InsertKnowledgeBase): Promise<KnowledgeBase> {
-    const [created] = await db.insert(knowledgeBase).values(kb).returning();
+    const [created] = await db.insert(knowledgeBase).values([kb]).returning();
     return created;
   }
 
   async getAllKnowledgeBase(): Promise<KnowledgeBase[]> {
     return db.select().from(knowledgeBase).orderBy(desc(knowledgeBase.createdAt));
+  }
+
+  // AI Models
+  async createAiModel(model: InsertAiModel): Promise<AiModel> {
+    const [created] = await db.insert(aiModels).values(model).returning();
+    return created;
+  }
+
+  async getAllAiModels(): Promise<AiModel[]> {
+    return db.select().from(aiModels).orderBy(desc(aiModels.createdAt));
+  }
+
+  async getAiModel(id: number): Promise<AiModel | undefined> {
+    const [model] = await db.select().from(aiModels).where(eq(aiModels.id, id));
+    return model;
+  }
+
+  async updateAiModel(id: number, data: Partial<AiModel>): Promise<void> {
+    await db.update(aiModels)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(aiModels.id, id));
+  }
+
+  async deleteAiModel(id: number): Promise<void> {
+    await db.delete(aiModels).where(eq(aiModels.id, id));
+  }
+
+  async getDefaultAiModel(): Promise<AiModel | undefined> {
+    const [model] = await db.select().from(aiModels).where(eq(aiModels.isDefault, true));
+    return model;
+  }
+
+  async setDefaultAiModel(id: number): Promise<void> {
+    // 先将所有模型的isDefault设为false
+    await db.update(aiModels).set({ isDefault: false });
+    // 再将指定模型设为默认
+    await db.update(aiModels)
+      .set({ isDefault: true, updatedAt: new Date() })
+      .where(eq(aiModels.id, id));
+  }
+
+  // System Settings
+  async createSystemSetting(setting: InsertSystemSetting): Promise<SystemSetting> {
+    const [created] = await db.insert(systemSettings).values(setting).returning();
+    return created;
+  }
+
+  async getAllSystemSettings(): Promise<SystemSetting[]> {
+    return db.select().from(systemSettings).orderBy(systemSettings.category, systemSettings.key);
+  }
+
+  async getSystemSetting(key: string): Promise<SystemSetting | undefined> {
+    const [setting] = await db.select().from(systemSettings).where(eq(systemSettings.key, key));
+    return setting;
+  }
+
+  async updateSystemSetting(key: string, value: string): Promise<void> {
+    await db.update(systemSettings)
+      .set({ value, updatedAt: new Date() })
+      .where(eq(systemSettings.key, key));
+  }
+
+  async deleteSystemSetting(key: string): Promise<void> {
+    await db.delete(systemSettings).where(eq(systemSettings.key, key));
+  }
+
+  // Audit Logs
+  async createAuditLog(log: InsertAuditLog): Promise<AuditLog> {
+    const [created] = await db.insert(auditLogs).values(log).returning();
+    return created;
+  }
+
+  async getAllAuditLogs(limit: number = 100): Promise<AuditLog[]> {
+    return db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(limit);
+  }
+
+  async getAuditLogsByUser(userId: number, limit: number = 100): Promise<AuditLog[]> {
+    return db.select()
+      .from(auditLogs)
+      .where(eq(auditLogs.userId, userId))
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(limit);
   }
 }
 

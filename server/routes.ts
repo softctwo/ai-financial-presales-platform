@@ -14,6 +14,7 @@ import { z } from "zod";
 import { WebSocketServer } from "ws";
 import { generateWordDocument } from "./utils/documentGenerator";
 import { Packer } from "docx";
+import adminRoutes from "./admin-routes";
 
 // WebSocket 连接管理
 const wsClients = new Map<number, Set<any>>();
@@ -324,6 +325,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     }
   });
+
+  // 系统管理路由
+  app.use("/api/admin", adminRoutes);
 
   const httpServer = createServer(app);
 
