@@ -5,13 +5,14 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Header from "@/components/Header";
 
-// Import page examples
+// Import pages
 import DashboardExample from "@/components/examples/Dashboard";
 import AgentCardExample from "@/components/examples/AgentCard";
-import ClientRequirementFormExample from "@/components/examples/ClientRequirementForm";
+import ClientRequirementForm from "@/components/ClientRequirementForm";
 import ProjectTimelineExample from "@/components/examples/ProjectTimeline";
 import KnowledgeBaseExample from "@/components/examples/KnowledgeBase";
 import CostEstimatorExample from "@/components/examples/CostEstimator";
+import ProjectProgress from "@/pages/ProjectProgress";
 
 // Navigation component
 import { Card, CardContent } from "@/components/ui/card";
@@ -104,7 +105,8 @@ function Router() {
     <Switch>
       <Route path="/dashboard" component={DashboardExample} />
       <Route path="/agents" component={AgentCardExample} />
-      <Route path="/requirements" component={ClientRequirementFormExample} />
+      <Route path="/requirements" component={ClientRequirementForm} />
+      <Route path="/project/:id" component={ProjectProgress} />
       <Route path="/timeline" component={ProjectTimelineExample} />
       <Route path="/knowledge" component={KnowledgeBaseExample} />
       <Route path="/cost" component={CostEstimatorExample} />

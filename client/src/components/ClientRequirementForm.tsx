@@ -5,10 +5,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Upload, FileText, Trash2, Plus } from "lucide-react";
+import { Upload, FileText, Trash2, Plus, CheckCircle } from "lucide-react";
 import { useState } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { useLocation } from "wouter";
 
 export default function ClientRequirementForm() {
+  const { toast } = useToast();
+  const [, setLocation] = useLocation();
   const [requirements, setRequirements] = useState({
     clientName: "",
     industry: "",
@@ -22,9 +28,58 @@ export default function ClientRequirementForm() {
   const [tags, setTags] = useState<string[]>([]);
   const [newTag, setNewTag] = useState("");
 
+  const createProjectMutation = useMutation({
+    mutationFn: async (data: typeof requirements & { tags: string[] }) => {
+      const response = await apiRequest("POST", "/api/projects", data);
+      return response;
+    },
+    onSuccess: async (data) => {
+      toast({
+        title: "项目创建成功",
+        description: "正在启动智能体协作流程...",
+      });
+
+      // 启动智能体流程
+      try {
+        await apiRequest("POST", `/api/projects/${data.project.id}/start`);
+        toast({
+          title: "智能体协作已启动",
+          description: `项目 "${data.project.name}" 的智能体正在工作中`,
+        });
+        
+        // 跳转到项目进度页面
+        setLocation(`/project/${data.project.id}`);
+      } catch (error) {
+        toast({
+          title: "启动失败",
+          description: "无法启动智能体协作流程",
+          variant: "destructive"
+        });
+      }
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "创建失败",
+        description: error.message || "创建项目时出错",
+        variant: "destructive"
+      });
+    }
+  });
+
   const handleSubmit = () => {
-    console.log("Submitting requirements:", requirements, tags);
-    // TODO: Process with AI agents
+    if (!requirements.clientName || !requirements.industry || !requirements.regulatoryType || !requirements.description) {
+      toast({
+        title: "请填写必填字段",
+        description: "客户名称、行业类型、监管类型和需求描述为必填项",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    createProjectMutation.mutate({
+      ...requirements,
+      tags
+    });
   };
 
   const addTag = () => {
