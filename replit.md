@@ -14,10 +14,13 @@ An intelligent collaboration platform designed for financial regulatory consulti
 - Real-time agent collaboration monitoring
 - Knowledge base for regulatory policies and best practices
 
-**Current Status**: ✅ End-to-end workflow operational
-- Requirements submission → Agent collaboration → Real-time progress monitoring is fully functional
-- 4 core agents implemented (Business Analyst, Solution Designer, Cost Estimator, Document Generator)
+**Current Status**: ✅ End-to-end workflow operational with full feature set
+- Requirements submission → Agent collaboration → Real-time progress monitoring → Document export is fully functional
+- **6 AI agents** implemented: Market Intelligence, Business Analyst, Solution Designer, Cost Estimator, Project Manager, Document Generator
 - Frontend-backend integration complete with real-time polling
+- Dashboard with project overview and statistics
+- Knowledge base management for regulatory policies and best practices
+- Document export in JSON and Markdown formats
 
 ## User Preferences
 
@@ -41,6 +44,29 @@ AI Model: DeepSeek (required) - all agents use DeepSeek API, not Anthropic/OpenA
 - **Query Layer**: TanStack Query (React Query) for server state
 - **Form Handling**: React Hook Form with Zod validation
 - **Routing**: Wouter (lightweight client-side routing)
+- `/` or `/dashboard` - Dashboard with project overview and statistics
+- `/requirements` - Create new project and submit requirements
+- `/project/:id` - View project progress with real-time agent collaboration monitoring
+- `/knowledge` - Browse and search regulatory knowledge base
+- `/agents` - Agent showcase (example/demo)
+
+**Key Pages**:
+1. **Dashboard** (`client/src/pages/Dashboard.tsx`)
+   - Project overview cards with real-time status
+   - Project statistics (total, running, completed)
+   - Quick filters (all, running, completed, failed)
+   - Quick actions (create project, browse knowledge)
+
+2. **Project Progress** (`client/src/pages/ProjectProgress.tsx`)
+   - Real-time agent collaboration monitoring
+   - Progress tracking for all 6 agents
+   - Agent output visualization
+   - Document export (JSON/Markdown)
+
+3. **Knowledge Base** (`client/src/pages/KnowledgeBase.tsx`)
+   - Search and filter by type/category
+   - Browse regulatory policies, best practices, templates, case studies
+   - Add new knowledge entries (UI complete)
 
 **Key Design Decisions**:
 - Chose Shadcn/ui over pre-built component libraries for maximum customization and consistency
@@ -53,16 +79,20 @@ AI Model: DeepSeek (required) - all agents use DeepSeek API, not Anthropic/OpenA
 
 **API Design**: RESTful HTTP endpoints
 - `/api/projects` - Project CRUD and orchestration
+- `/api/projects/:id` - Get project details with requirement and agent tasks
 - `/api/projects/:id/start` - Trigger multi-agent workflow
+- `/api/knowledge` - Knowledge base CRUD operations
 - Real-time progress tracking via polling (3-second intervals)
 
 **Agent System Architecture**:
 
-**Multi-Agent Pattern**: Sequential workflow with dependency management
-1. **Business Analyst Agent**: Analyzes client requirements, identifies compliance risks
-2. **Solution Designer Agent**: Creates technical architecture based on business analysis
-3. **Cost Estimator Agent**: Calculates project costs and ROI from solution design
-4. **Document Generator Agent**: Produces deliverable documents from all prior outputs
+**Multi-Agent Pattern**: Sequential workflow with dependency management (6 agents)
+1. **Market Intelligence Agent**: Analyzes industry trends, competitive landscape, regulatory environment
+2. **Business Analyst Agent**: Analyzes client requirements, identifies compliance risks and functional needs
+3. **Solution Designer Agent**: Creates technical architecture based on business analysis and market insights
+4. **Cost Estimator Agent**: Calculates project costs, ROI, and resource requirements
+5. **Project Manager Agent**: Generates project plan, milestones, risk management, and resource allocation
+6. **Document Generator Agent**: Produces deliverable documents (proposals, specs, plans) from all prior outputs
 
 **Agent Implementation**:
 - Each agent is a standalone TypeScript class with dedicated responsibility
