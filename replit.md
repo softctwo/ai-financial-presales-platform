@@ -14,14 +14,15 @@ An intelligent collaboration platform designed for financial regulatory consulti
 - Real-time agent collaboration monitoring
 - Knowledge base for regulatory policies and best practices
 
-**Current Status**: ✅ End-to-end workflow operational with full feature set + real-time updates + file upload
+**Current Status**: ✅ End-to-end workflow operational with full feature set + real-time updates + file upload + Word export
 - Requirements submission → Agent collaboration → Real-time progress monitoring → Document export is fully functional
 - **6 AI agents** implemented: Market Intelligence, Business Analyst, Solution Designer, Cost Estimator, Project Manager, Document Generator
 - Frontend-backend integration complete with **WebSocket real-time updates**
 - Dashboard with project overview and statistics
 - Knowledge base management for regulatory policies and best practices
-- Document export in JSON and Markdown formats
-- **Object storage integration** for file uploads (fully implemented with UI)
+- Document export in **JSON, Markdown, and Word (.docx)** formats
+- **Object storage integration** for file uploads and document storage (fully implemented with UI)
+- **Word document generation**: Automatically generates professional Word documents from agent outputs
 - **Navigation improvements**: All pages have return buttons to Dashboard
 
 ## User Preferences
@@ -69,7 +70,10 @@ AI Model: DeepSeek (required) - all agents use DeepSeek API, not Anthropic/OpenA
    - Real-time agent collaboration monitoring via WebSocket
    - Progress tracking for all 6 agents
    - Agent output visualization
-   - Document export (JSON/Markdown)
+   - Document export in multiple formats:
+     - **JSON**: Raw data export for programmatic processing
+     - **Markdown**: Human-readable formatted text
+     - **Word (.docx)**: Professional document with title page, sections, and formatting
    - Returns to Dashboard button
 
 4. **Knowledge Base** (`client/src/pages/KnowledgeBase.tsx`)
@@ -97,14 +101,25 @@ AI Model: DeepSeek (required) - all agents use DeepSeek API, not Anthropic/OpenA
 
 **API Design**: RESTful HTTP endpoints + WebSocket
 - `/api/projects` - Project CRUD and orchestration
-- `/api/projects/:id` - Get project details with requirement and agent tasks
+- `/api/projects/:id` - Get project details with requirement and agent tasks (includes `documentUrl`)
 - `/api/projects/:id/start` - Trigger multi-agent workflow
 - `/api/knowledge` - Knowledge base CRUD operations
 - `/api/objects/upload` - Get presigned URL for file upload
 - `/api/documents` - Set ACL policy for uploaded documents
-- `/objects/:objectPath(*)` - Download uploaded files (with ACL enforcement)
+- `/objects/:objectPath(*)` - Download uploaded files and Word documents (with ACL enforcement)
 - `/ws?projectId=<id>` - WebSocket connection for real-time project updates
 - Real-time progress tracking via WebSocket broadcasts
+
+**Word Document Generation** (`server/utils/documentGenerator.ts`):
+- Generates professional Word documents from agent outputs
+- Document structure:
+  - Title page with project name, client, and generation date
+  - Table of contents
+  - Dedicated section for each agent's analysis
+  - Formatted headings, paragraphs, and summaries
+  - Automatic content organization
+- Uses `docx` library for .docx generation
+- Uploaded to object storage upon completion
 
 **Agent System Architecture**:
 
@@ -121,6 +136,11 @@ AI Model: DeepSeek (required) - all agents use DeepSeek API, not Anthropic/OpenA
 - Agents use AI provider abstraction layer (currently DeepSeek, extensible to OpenAI/Anthropic/etc)
 - Structured input/output contracts with TypeScript interfaces
 - Prompt engineering embedded in agent system prompts
+- **Automatic Word document generation** after all agents complete:
+  - Collects outputs from all 6 agents
+  - Generates structured Word document using `docx` library
+  - Uploads to object storage with public access
+  - Provides download link in project progress page
 
 **AI Provider Layer**:
 - **Factory Pattern**: `AIProviderFactory` enables swapping AI backends

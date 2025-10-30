@@ -606,7 +606,14 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
         try {
           const objectStorageService = new ObjectStorageService();
           const fileName = `project-${projectId}-${Date.now()}.docx`;
-          const objectPath = `.private/${fileName}`;
+          // 使用完整的私有对象目录路径
+          let objectPath = `${privateDir}/documents/${fileName}`;
+          // 确保路径以 / 开头
+          if (!objectPath.startsWith('/')) {
+            objectPath = `/${objectPath}`;
+          }
+          
+          console.log(`正在上传Word文档到: ${objectPath}`);
           
           // 上传到对象存储
           await objectStorageService.uploadObject(objectPath, buffer, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
@@ -614,8 +621,9 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
           // 设置ACL为public（允许下载）
           await objectStorageService.setObjectPermission(objectPath, ObjectPermission.READ);
           
-          // 生成下载URL
-          const documentUrl = `/objects/${encodeURIComponent(objectPath)}`;
+          // 生成下载URL（移除开头的/）
+          const normalizedPath = objectPath.startsWith('/') ? objectPath.substring(1) : objectPath;
+          const documentUrl = `/objects/${encodeURIComponent(normalizedPath)}`;
           
           // 更新项目的documentUrl字段
           await storage.updateProject(projectId, { documentUrl });
@@ -623,10 +631,11 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
           console.log(`Word文档已生成并上传: ${documentUrl}`);
         } catch (uploadError) {
           console.error("上传Word文档失败:", uploadError);
+          console.error("错误详情:", uploadError instanceof Error ? uploadError.message : String(uploadError));
           // 即使上传失败，也不影响项目完成
         }
       } else {
-        console.log("对象存储未配置，跳过Word文档上传");
+        console.log("对象存储未配置（PRIVATE_OBJECT_DIR或PUBLIC_OBJECT_SEARCH_PATHS缺失），跳过Word文档上传");
       }
     } catch (docError) {
       console.error("生成Word文档失败:", docError);
