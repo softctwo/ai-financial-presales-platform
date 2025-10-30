@@ -198,6 +198,16 @@ export default function ProjectProgress() {
             <RefreshCw className="w-4 h-4" />
           </Button>
           <div className="flex items-center gap-2">
+            {project.documentUrl && (
+              <Button 
+                variant="default" 
+                onClick={() => window.open(project.documentUrl, '_blank')} 
+                data-testid="button-download-word"
+              >
+                <FileText className="w-4 h-4 mr-2" />
+                下载Word文档
+              </Button>
+            )}
             <Button variant="outline" onClick={() => exportDocuments("json")} data-testid="button-export-json">
               <Download className="w-4 h-4 mr-2" />
               导出JSON
