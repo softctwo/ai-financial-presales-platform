@@ -1,0 +1,152 @@
+# Financial Regulatory AI Multi-Agent Platform
+
+## Overview
+
+An intelligent collaboration platform designed for financial regulatory consulting teams. The system uses multiple AI agents to automate and streamline the process of analyzing client requirements, designing solutions, estimating costs, and generating project documentation for financial regulatory compliance projects (banking, insurance, securities supervision).
+
+**Primary Purpose**: Transform manual consulting workflows into AI-assisted multi-agent collaboration, significantly improving efficiency in regulatory compliance consulting.
+
+**Core Functionality**:
+- Client requirement intake and automated business analysis
+- AI-powered solution design and technical architecture
+- Intelligent cost estimation with ROI analysis
+- Automated document generation (proposals, technical specs, project plans)
+- Real-time agent collaboration monitoring
+- Knowledge base for regulatory policies and best practices
+
+**Current Status**: ✅ End-to-end workflow operational
+- Requirements submission → Agent collaboration → Real-time progress monitoring is fully functional
+- 4 core agents implemented (Business Analyst, Solution Designer, Cost Estimator, Document Generator)
+- Frontend-backend integration complete with real-time polling
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language (Chinese).
+AI Model: DeepSeek (required) - all agents use DeepSeek API, not Anthropic/OpenAI.
+
+## System Architecture
+
+### Frontend Architecture
+
+**Framework**: React 18+ with TypeScript in SPA architecture
+
+**UI Component System**:
+- **Design System**: Shadcn/ui components based on Radix UI primitives
+- **Styling**: Tailwind CSS with custom Material Design-inspired theme
+- **Design Philosophy**: Information-dense enterprise UI optimized for professional workflows
+- **Theme Support**: Light/dark mode with HSL-based color system
+- **Typography**: Inter font family for UI, JetBrains Mono for code/data
+
+**State Management**:
+- **Query Layer**: TanStack Query (React Query) for server state
+- **Form Handling**: React Hook Form with Zod validation
+- **Routing**: Wouter (lightweight client-side routing)
+
+**Key Design Decisions**:
+- Chose Shadcn/ui over pre-built component libraries for maximum customization and consistency
+- Material Design principles provide familiarity for enterprise users while maintaining professional credibility
+- Tailwind utility-first approach enables rapid UI iteration while maintaining design system consistency
+
+### Backend Architecture
+
+**Runtime**: Node.js with Express.js
+
+**API Design**: RESTful HTTP endpoints
+- `/api/projects` - Project CRUD and orchestration
+- `/api/projects/:id/start` - Trigger multi-agent workflow
+- Real-time progress tracking via polling (3-second intervals)
+
+**Agent System Architecture**:
+
+**Multi-Agent Pattern**: Sequential workflow with dependency management
+1. **Business Analyst Agent**: Analyzes client requirements, identifies compliance risks
+2. **Solution Designer Agent**: Creates technical architecture based on business analysis
+3. **Cost Estimator Agent**: Calculates project costs and ROI from solution design
+4. **Document Generator Agent**: Produces deliverable documents from all prior outputs
+
+**Agent Implementation**:
+- Each agent is a standalone TypeScript class with dedicated responsibility
+- Agents use AI provider abstraction layer (currently DeepSeek, extensible to OpenAI/Anthropic/etc)
+- Structured input/output contracts with TypeScript interfaces
+- Prompt engineering embedded in agent system prompts
+
+**AI Provider Layer**:
+- **Factory Pattern**: `AIProviderFactory` enables swapping AI backends
+- **Abstraction**: `AIProvider` base class with `chat()` and `chatStream()` methods
+- **Current Provider**: DeepSeek API (cost-effective Chinese LLM)
+- **Extensibility**: Designed to support OpenAI, Anthropic, Google Gemini, Zhipu, Kimi, MiniMax
+
+**Key Architectural Decisions**:
+- Express chosen for simplicity and ecosystem maturity over newer frameworks
+- Sequential agent workflow ensures output quality through staged refinement
+- AI provider abstraction prevents vendor lock-in and enables A/B testing
+- Polling-based progress updates chosen over WebSockets for simplicity (can be upgraded later)
+
+### Data Layer
+
+**ORM**: Drizzle ORM with PostgreSQL dialect
+
+**Database Schema**:
+
+**Core Tables**:
+1. **projects** - Client project metadata (name, client, industry, regulatory type, status)
+2. **requirements** - Detailed requirement descriptions with budget/timeline/documents
+3. **agentTasks** - Individual agent execution tracking (status, progress, dependencies)
+4. **taskOutputs** - Agent execution results (JSON output storage)
+5. **knowledgeBase** - Regulatory policies, templates, best practices
+
+**Relationships**:
+- One-to-One: Project → Requirement
+- One-to-Many: Project → AgentTasks → TaskOutputs
+- Agent tasks support dependency chains via `dependsOn` field
+
+**Schema Design Decisions**:
+- Drizzle chosen for type-safe schema-first approach and lightweight footprint
+- JSON columns for flexible agent output storage (accommodates evolving AI responses)
+- Status tracking at both project and agent-task levels for granular monitoring
+- Tag-based knowledge base organization for flexible categorization
+
+### Data Storage
+
+**Database**: PostgreSQL via Neon serverless (WebSocket-based connection)
+
+**Connection Pattern**:
+- Connection pooling via `@neondatabase/serverless`
+- WebSocket-based connections for serverless compatibility
+- Database URL from environment variable
+
+**Key Decisions**:
+- Neon serverless PostgreSQL enables zero-config deployment on Replit
+- WebSocket connections avoid cold-start issues in serverless environments
+- PostgreSQL chosen for ACID compliance and JSON support
+
+## External Dependencies
+
+### AI Services
+- **DeepSeek API**: Primary LLM provider for agent intelligence
+  - API key required via `DEEPSEEK_API_KEY` environment variable
+  - Used for: business analysis, solution design, cost estimation, document generation
+  - Chosen for: cost-effectiveness, Chinese language support, strong reasoning capabilities
+
+### Database
+- **Neon Serverless PostgreSQL**: Primary data store
+  - Connection via `DATABASE_URL` environment variable
+  - WebSocket-based connection protocol
+  - Managed via Drizzle Kit migrations
+
+### Frontend Libraries
+- **Radix UI**: Unstyled accessible component primitives (dialogs, dropdowns, tabs, etc.)
+- **Recharts**: Data visualization for cost breakdowns and analytics
+- **React Hook Form + Zod**: Type-safe form validation
+- **date-fns**: Date manipulation utilities
+- **Lucide React**: Icon system
+
+### Build & Development
+- **Vite**: Frontend build tool and dev server
+- **esbuild**: Backend bundling for production
+- **TypeScript**: Type safety across entire stack
+- **Tailwind CSS**: Utility-first styling
+
+### Development Tools
+- **Replit Integration**: Development banner, runtime error overlay, cartographer
+- **PostCSS + Autoprefixer**: CSS processing pipeline
