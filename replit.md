@@ -14,14 +14,15 @@ An intelligent collaboration platform designed for financial regulatory consulti
 - Real-time agent collaboration monitoring
 - Knowledge base for regulatory policies and best practices
 
-**Current Status**: ✅ End-to-end workflow operational with full feature set + real-time updates
+**Current Status**: ✅ End-to-end workflow operational with full feature set + real-time updates + file upload
 - Requirements submission → Agent collaboration → Real-time progress monitoring → Document export is fully functional
 - **6 AI agents** implemented: Market Intelligence, Business Analyst, Solution Designer, Cost Estimator, Project Manager, Document Generator
 - Frontend-backend integration complete with **WebSocket real-time updates**
 - Dashboard with project overview and statistics
 - Knowledge base management for regulatory policies and best practices
 - Document export in JSON and Markdown formats
-- **Object storage integration** for file uploads (API endpoints ready)
+- **Object storage integration** for file uploads (fully implemented with UI)
+- **Navigation improvements**: All pages have return buttons to Dashboard
 
 ## User Preferences
 
@@ -58,21 +59,37 @@ AI Model: DeepSeek (required) - all agents use DeepSeek API, not Anthropic/OpenA
    - Quick filters (all, running, completed, failed)
    - Quick actions (create project, browse knowledge)
 
-2. **Project Progress** (`client/src/pages/ProjectProgress.tsx`)
-   - Real-time agent collaboration monitoring
+2. **Requirements Form** (`client/src/pages/Requirements.tsx`)
+   - Client requirement intake form
+   - **File upload component** with progress tracking
+   - Tag management for categorization
+   - Returns to Dashboard button
+
+3. **Project Progress** (`client/src/pages/ProjectProgress.tsx`)
+   - Real-time agent collaboration monitoring via WebSocket
    - Progress tracking for all 6 agents
    - Agent output visualization
    - Document export (JSON/Markdown)
+   - Returns to Dashboard button
 
-3. **Knowledge Base** (`client/src/pages/KnowledgeBase.tsx`)
+4. **Knowledge Base** (`client/src/pages/KnowledgeBase.tsx`)
    - Search and filter by type/category
    - Browse regulatory policies, best practices, templates, case studies
    - Add new knowledge entries (UI complete)
+   - Returns to Dashboard button
+
+**Key Components**:
+- **FileUpload** (`client/src/components/FileUpload.tsx`)
+  - Handles file selection, upload to object storage, progress tracking
+  - Supports multiple files with size validation (10MB limit)
+  - Displays upload status with visual feedback
+  - Integrates with object storage API endpoints
 
 **Key Design Decisions**:
 - Chose Shadcn/ui over pre-built component libraries for maximum customization and consistency
 - Material Design principles provide familiarity for enterprise users while maintaining professional credibility
 - Tailwind utility-first approach enables rapid UI iteration while maintaining design system consistency
+- Consistent navigation: All major pages include "返回仪表板" buttons for easy navigation
 
 ### Backend Architecture
 
