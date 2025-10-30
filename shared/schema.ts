@@ -10,6 +10,7 @@ export const projects = pgTable("projects", {
   industry: text("industry").notNull(),
   regulatoryType: text("regulatory_type").notNull(),
   status: text("status").notNull().default("pending"), // pending, analyzing, in_progress, completed, failed
+  documentUrl: text("document_url"), // Word文档下载链接
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
