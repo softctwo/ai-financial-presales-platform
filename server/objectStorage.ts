@@ -207,6 +207,30 @@ export class ObjectStorageService {
       requestedPermission: requestedPermission ?? ObjectPermission.READ,
     });
   }
+
+  async uploadObject(objectPath: string, buffer: Buffer, contentType: string): Promise<void> {
+    const { bucketName, objectName } = parseObjectPath(objectPath);
+    const bucket = objectStorageClient.bucket(bucketName);
+    const file = bucket.file(objectName);
+    
+    await file.save(buffer, {
+      metadata: {
+        contentType,
+      },
+    });
+  }
+
+  async setObjectPermission(objectPath: string, permission: ObjectPermission): Promise<void> {
+    const { bucketName, objectName } = parseObjectPath(objectPath);
+    const bucket = objectStorageClient.bucket(bucketName);
+    const file = bucket.file(objectName);
+    
+    const policy: ObjectAclPolicy = {
+      visibility: permission === ObjectPermission.READ ? "public" : "private",
+    };
+    
+    await setObjectAclPolicy(file, policy);
+  }
 }
 
 function parseObjectPath(path: string): {

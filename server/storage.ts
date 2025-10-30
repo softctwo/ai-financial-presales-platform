@@ -24,6 +24,7 @@ export interface IStorage {
   getProject(id: number): Promise<Project | undefined>;
   getAllProjects(): Promise<Project[]>;
   updateProjectStatus(id: number, status: string): Promise<void>;
+  updateProject(id: number, data: Partial<Project>): Promise<void>;
 
   // Requirements
   createRequirement(requirement: InsertRequirement): Promise<Requirement>;
@@ -64,6 +65,12 @@ export class DbStorage implements IStorage {
   async updateProjectStatus(id: number, status: string): Promise<void> {
     await db.update(projects)
       .set({ status, updatedAt: new Date() })
+      .where(eq(projects.id, id));
+  }
+
+  async updateProject(id: number, data: Partial<Project>): Promise<void> {
+    await db.update(projects)
+      .set({ ...data, updatedAt: new Date() })
       .where(eq(projects.id, id));
   }
 

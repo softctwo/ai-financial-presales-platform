@@ -12,25 +12,28 @@ import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
 import { ObjectPermission } from "./objectAcl";
 import { z } from "zod";
 import { WebSocketServer } from "ws";
+import { generateWordDocument } from "./utils/documentGenerator";
+import { Packer } from "docx";
 
 // WebSocket 连接管理
 const wsClients = new Map<number, Set<any>>();
 
 // 广播项目更新
-function broadcastProjectUpdate(projectId: number, status: string, agentType?: string, progress?: number) {
+function broadcastProjectUpdate(projectId: number, status: string, agentType?: string, progress?: number, message?: string) {
   const clients = wsClients.get(projectId);
   if (clients) {
-    const message = JSON.stringify({ 
+    const updateMessage = JSON.stringify({ 
       type: "project_update", 
       projectId, 
       status,
       agentType,
       progress,
+      message,
       timestamp: new Date().toISOString()
     });
     clients.forEach(client => {
       if (client.readyState === 1) { // OPEN
-        client.send(message);
+        client.send(updateMessage);
       }
     });
   }
@@ -562,6 +565,72 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
 
       await storage.completeAgentTask(documentGeneratorTask.id);
       broadcastProjectUpdate(projectId, "analyzing", "document_generator", 100);
+    }
+
+    // 6. 生成Word文档
+    try {
+      broadcastProjectUpdate(projectId, "analyzing", "document_generator", 90, "正在生成Word文档...");
+      
+      // 收集所有智能体的输出
+      const allTasks = await storage.getAgentTasksByProjectId(projectId);
+      const agentOutputs = [];
+      
+      for (const task of allTasks) {
+        const outputs = await storage.getTaskOutputsByTaskId(task.id);
+        if (outputs && outputs.length > 0) {
+          agentOutputs.push({
+            agentType: task.agentType,
+            content: outputs[0].content,
+            summary: outputs[0].summary || undefined
+          });
+        }
+      }
+      
+      // 生成Word文档
+      const wordDoc = await generateWordDocument(
+        project.name,
+        project.clientName,
+        agentOutputs
+      );
+      
+      // 将文档转换为Buffer
+      const buffer = await Packer.toBuffer(wordDoc);
+      
+      // 检查对象存储是否可用
+      const privateDir = process.env.PRIVATE_OBJECT_DIR;
+      const publicPaths = process.env.PUBLIC_OBJECT_SEARCH_PATHS;
+      const objectStorageAvailable = !!(privateDir && publicPaths);
+      
+      // 如果对象存储可用，上传文档
+      if (objectStorageAvailable) {
+        try {
+          const objectStorageService = new ObjectStorageService();
+          const fileName = `project-${projectId}-${Date.now()}.docx`;
+          const objectPath = `.private/${fileName}`;
+          
+          // 上传到对象存储
+          await objectStorageService.uploadObject(objectPath, buffer, "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+          
+          // 设置ACL为public（允许下载）
+          await objectStorageService.setObjectPermission(objectPath, ObjectPermission.READ);
+          
+          // 生成下载URL
+          const documentUrl = `/objects/${encodeURIComponent(objectPath)}`;
+          
+          // 更新项目的documentUrl字段
+          await storage.updateProject(projectId, { documentUrl });
+          
+          console.log(`Word文档已生成并上传: ${documentUrl}`);
+        } catch (uploadError) {
+          console.error("上传Word文档失败:", uploadError);
+          // 即使上传失败，也不影响项目完成
+        }
+      } else {
+        console.log("对象存储未配置，跳过Word文档上传");
+      }
+    } catch (docError) {
+      console.error("生成Word文档失败:", docError);
+      // 即使文档生成失败，也不影响项目完成
     }
 
     // 更新项目状态为完成
