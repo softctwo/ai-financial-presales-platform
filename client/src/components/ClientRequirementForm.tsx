@@ -28,12 +28,26 @@ export default function ClientRequirementForm() {
   const [tags, setTags] = useState<string[]>([]);
   const [newTag, setNewTag] = useState("");
 
+  interface CreateProjectResponse {
+    success: boolean;
+    project: {
+      id: number;
+      name: string;
+      clientName: string;
+      industry: string;
+      regulatoryType: string;
+      status: string;
+    };
+    requirement: any;
+    message: string;
+  }
+
   const createProjectMutation = useMutation({
     mutationFn: async (data: typeof requirements & { tags: string[] }) => {
       const response = await apiRequest("POST", "/api/projects", data);
-      return response;
+      return await response.json() as CreateProjectResponse;
     },
-    onSuccess: async (data) => {
+    onSuccess: async (data: CreateProjectResponse) => {
       toast({
         title: "项目创建成功",
         description: "正在启动智能体协作流程...",
