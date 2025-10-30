@@ -8,9 +8,119 @@ import { CostEstimatorAgent } from "./agents/costEstimator";
 import { DocumentGeneratorAgent } from "./agents/documentGenerator";
 import { ProjectManagerAgent } from "./agents/projectManager";
 import { MarketIntelligenceAgent } from "./agents/marketIntelligence";
+import { ObjectStorageService, ObjectNotFoundError } from "./objectStorage";
+import { ObjectPermission } from "./objectAcl";
 import { z } from "zod";
+import { WebSocketServer } from "ws";
+
+// WebSocket 连接管理
+const wsClients = new Map<number, Set<any>>();
+
+// 广播项目更新
+function broadcastProjectUpdate(projectId: number, status: string, agentType?: string, progress?: number) {
+  const clients = wsClients.get(projectId);
+  if (clients) {
+    const message = JSON.stringify({ 
+      type: "project_update", 
+      projectId, 
+      status,
+      agentType,
+      progress,
+      timestamp: new Date().toISOString()
+    });
+    clients.forEach(client => {
+      if (client.readyState === 1) { // OPEN
+        client.send(message);
+      }
+    });
+  }
+}
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  
+  // 对象存储功能（延迟初始化，避免启动失败）
+  let objectStorageEnabled = false;
+  try {
+    // 检查对象存储环境变量是否配置
+    const privateDir = process.env.PRIVATE_OBJECT_DIR;
+    const publicPaths = process.env.PUBLIC_OBJECT_SEARCH_PATHS;
+    objectStorageEnabled = !!(privateDir && publicPaths);
+  } catch (error) {
+    console.warn("对象存储未配置，文件上传功能不可用");
+  }
+  
+  // 获取文件上传URL（仅在对象存储可用时）
+  app.post("/api/objects/upload", async (req, res) => {
+    if (!objectStorageEnabled) {
+      return res.status(503).json({ error: "对象存储服务未配置" });
+    }
+    
+    try {
+      const objectStorageService = new ObjectStorageService();
+      const uploadURL = await objectStorageService.getObjectEntityUploadURL();
+      res.json({ uploadURL });
+    } catch (error) {
+      console.error("Error getting upload URL:", error);
+      res.status(500).json({ error: "获取上传URL失败" });
+    }
+  });
+  
+  // 设置上传文件的ACL策略
+  app.put("/api/documents", async (req, res) => {
+    if (!objectStorageEnabled) {
+      return res.status(503).json({ error: "对象存储服务未配置" });
+    }
+    
+    if (!req.body.documentURL) {
+      return res.status(400).json({ error: "documentURL is required" });
+    }
+    
+    try {
+      const objectStorageService = new ObjectStorageService();
+      const objectPath = await objectStorageService.trySetObjectEntityAclPolicy(
+        req.body.documentURL,
+        {
+          visibility: "public",
+        }
+      );
+      
+      res.status(200).json({ objectPath });
+    } catch (error) {
+      console.error("Error setting document ACL:", error);
+      res.status(500).json({ error: "设置文档权限失败" });
+    }
+  });
+  
+  // 访问上传的对象（强制执行ACL检查）
+  app.get("/objects/:objectPath(*)", async (req, res) => {
+    if (!objectStorageEnabled) {
+      return res.sendStatus(404);
+    }
+    
+    try {
+      const objectStorageService = new ObjectStorageService();
+      const objectFile = await objectStorageService.getObjectEntityFile(req.path);
+      
+      // 强制执行ACL检查
+      const canAccess = await objectStorageService.canAccessObjectEntity({
+        objectFile,
+        userId: undefined, // 当前无用户认证系统，未来可集成
+        requestedPermission: ObjectPermission.READ,
+      });
+      
+      if (!canAccess) {
+        return res.sendStatus(403);
+      }
+      
+      objectStorageService.downloadObject(objectFile, res);
+    } catch (error) {
+      console.error("Error accessing object:", error);
+      if (error instanceof ObjectNotFoundError) {
+        return res.sendStatus(404);
+      }
+      return res.sendStatus(500);
+    }
+  });
   
   // 创建项目并启动智能体协作
   app.post("/api/projects", async (req, res) => {
@@ -214,6 +324,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   const httpServer = createServer(app);
 
+  // 设置WebSocket服务器用于实时项目更新
+  const wss = new WebSocketServer({ server: httpServer, path: "/ws" });
+  
+  wss.on("connection", (ws, req) => {
+    const url = new URL(req.url || "", `http://${req.headers.host}`);
+    const projectId = parseInt(url.searchParams.get("projectId") || "0");
+    
+    if (projectId > 0) {
+      // 将客户端添加到对应项目的订阅列表
+      if (!wsClients.has(projectId)) {
+        wsClients.set(projectId, new Set());
+      }
+      wsClients.get(projectId)!.add(ws);
+      
+      console.log(`WebSocket client connected for project ${projectId}`);
+      
+      ws.on("close", () => {
+        const clients = wsClients.get(projectId);
+        if (clients) {
+          clients.delete(ws);
+          if (clients.size === 0) {
+            wsClients.delete(projectId);
+          }
+        }
+        console.log(`WebSocket client disconnected from project ${projectId}`);
+      });
+      
+      // 发送初始连接确认
+      ws.send(JSON.stringify({ 
+        type: "connected", 
+        projectId,
+        message: "已连接到项目实时更新" 
+      }));
+    } else {
+      ws.close();
+    }
+  });
+
   return httpServer;
 }
 
@@ -226,25 +374,36 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
     const marketIntelligenceTask = tasks.find(t => t.agentType === "market_intelligence");
     let intelligenceResult = null;
     if (marketIntelligenceTask) {
-      await storage.updateAgentTaskStatus(marketIntelligenceTask.id, "running", 0, "正在收集市场情报...");
-      
-      const marketIntelligence = new MarketIntelligenceAgent();
-      intelligenceResult = await marketIntelligence.analyze({
-        industry: project.industry,
-        regulatoryType: project.regulatoryType,
-        competitorAnalysis: true
-      }, async (progress, message) => {
-        await storage.updateAgentTaskStatus(marketIntelligenceTask.id, "running", progress, message);
-      });
+      try {
+        await storage.updateAgentTaskStatus(marketIntelligenceTask.id, "running", 0, "正在收集市场情报...");
+        broadcastProjectUpdate(projectId, "analyzing", "market_intelligence", 0);
+        
+        const marketIntelligence = new MarketIntelligenceAgent();
+        intelligenceResult = await marketIntelligence.analyze({
+          industry: project.industry,
+          regulatoryType: project.regulatoryType,
+          competitorAnalysis: true
+        }, async (progress, message) => {
+          await storage.updateAgentTaskStatus(marketIntelligenceTask.id, "running", progress, message);
+          broadcastProjectUpdate(projectId, "analyzing", "market_intelligence", progress);
+        });
 
-      await storage.createTaskOutput({
-        taskId: marketIntelligenceTask.id,
-        outputType: "intelligence",
-        content: intelligenceResult,
-        summary: intelligenceResult.summary
-      });
+        await storage.createTaskOutput({
+          taskId: marketIntelligenceTask.id,
+          outputType: "intelligence",
+          content: intelligenceResult,
+          summary: intelligenceResult.summary
+        });
 
-      await storage.completeAgentTask(marketIntelligenceTask.id);
+        await storage.completeAgentTask(marketIntelligenceTask.id);
+        broadcastProjectUpdate(projectId, "analyzing", "market_intelligence", 100);
+      } catch (error) {
+        console.error("市场情报分析失败:", error);
+        await storage.updateAgentTaskStatus(marketIntelligenceTask.id, "failed", 0, "市场情报分析失败");
+        throw error;
+      }
+    } else {
+      throw new Error("市场情报任务未找到");
     }
 
     // 1. 业务分析
@@ -252,6 +411,7 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
     let analysisResult;
     if (businessAnalystTask) {
       await storage.updateAgentTaskStatus(businessAnalystTask.id, "running", 0, "正在分析客户需求...");
+      broadcastProjectUpdate(projectId, "analyzing", "business_analyst", 0);
       
       const businessAnalyst = new BusinessAnalystAgent();
       analysisResult = await businessAnalyst.analyze({
@@ -264,6 +424,7 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
         tags: requirement.tags
       }, async (progress, message) => {
         await storage.updateAgentTaskStatus(businessAnalystTask.id, "running", progress, message);
+        broadcastProjectUpdate(projectId, "analyzing", "business_analyst", progress);
       });
 
       // 保存输出
@@ -275,6 +436,7 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
       });
 
       await storage.completeAgentTask(businessAnalystTask.id);
+      broadcastProjectUpdate(projectId, "analyzing", "business_analyst", 100);
 
     } else {
       throw new Error("业务分析任务未找到");
@@ -285,6 +447,7 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
     let designResult;
     if (solutionDesignerTask) {
       await storage.updateAgentTaskStatus(solutionDesignerTask.id, "running", 0, "正在设计技术方案...");
+      broadcastProjectUpdate(projectId, "analyzing", "solution_designer", 0);
       
       const solutionDesigner = new SolutionDesignerAgent();
       designResult = await solutionDesigner.design({
@@ -295,6 +458,7 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
         timeline: requirement.timeline
       }, async (progress, message) => {
         await storage.updateAgentTaskStatus(solutionDesignerTask.id, "running", progress, message);
+        broadcastProjectUpdate(projectId, "analyzing", "solution_designer", progress);
       });
 
         await storage.createTaskOutput({
@@ -305,6 +469,7 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
         });
 
       await storage.completeAgentTask(solutionDesignerTask.id);
+      broadcastProjectUpdate(projectId, "analyzing", "solution_designer", 100);
     } else {
       throw new Error("方案设计任务未找到");
     }
@@ -314,6 +479,7 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
     let costResult;
     if (costEstimatorTask) {
       await storage.updateAgentTaskStatus(costEstimatorTask.id, "running", 0, "正在进行成本估算...");
+      broadcastProjectUpdate(projectId, "analyzing", "cost_estimator", 0);
       
       const costEstimator = new CostEstimatorAgent();
       costResult = await costEstimator.estimate({
@@ -322,6 +488,7 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
         timeline: requirement.timeline
       }, async (progress, message) => {
         await storage.updateAgentTaskStatus(costEstimatorTask.id, "running", progress, message);
+        broadcastProjectUpdate(projectId, "analyzing", "cost_estimator", progress);
       });
 
           await storage.createTaskOutput({
@@ -332,6 +499,7 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
           });
 
       await storage.completeAgentTask(costEstimatorTask.id);
+      broadcastProjectUpdate(projectId, "analyzing", "cost_estimator", 100);
     } else {
       throw new Error("成本估算任务未找到");
     }
@@ -341,6 +509,7 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
     let projectPlan;
     if (projectManagerTask) {
       await storage.updateAgentTaskStatus(projectManagerTask.id, "running", 0, "正在制定项目计划...");
+      broadcastProjectUpdate(projectId, "analyzing", "project_manager", 0);
       
       const projectManager = new ProjectManagerAgent();
       projectPlan = await projectManager.plan({
@@ -351,6 +520,7 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
         timeline: requirement.timeline
       }, async (progress, message) => {
         await storage.updateAgentTaskStatus(projectManagerTask.id, "running", progress, message);
+        broadcastProjectUpdate(projectId, "analyzing", "project_manager", progress);
       });
 
       await storage.createTaskOutput({
@@ -361,12 +531,14 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
       });
 
       await storage.completeAgentTask(projectManagerTask.id);
+      broadcastProjectUpdate(projectId, "analyzing", "project_manager", 100);
     }
 
     // 5. 文档生成
     const documentGeneratorTask = tasks.find(t => t.agentType === "document_generator");
     if (documentGeneratorTask) {
       await storage.updateAgentTaskStatus(documentGeneratorTask.id, "running", 0, "正在生成项目文档...");
+      broadcastProjectUpdate(projectId, "analyzing", "document_generator", 0);
       
       const documentGenerator = new DocumentGeneratorAgent();
       const documents = await documentGenerator.generate({
@@ -378,6 +550,7 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
         documentType: "all"
       }, async (progress, message) => {
         await storage.updateAgentTaskStatus(documentGeneratorTask.id, "running", progress, message);
+        broadcastProjectUpdate(projectId, "analyzing", "document_generator", progress);
       });
 
       await storage.createTaskOutput({
@@ -388,13 +561,20 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
       });
 
       await storage.completeAgentTask(documentGeneratorTask.id);
+      broadcastProjectUpdate(projectId, "analyzing", "document_generator", 100);
     }
 
     // 更新项目状态为完成
     await storage.updateProjectStatus(projectId, "completed");
+    
+    // 广播项目完成状态
+    broadcastProjectUpdate(projectId, "completed");
   } catch (error) {
     console.error("Agent workflow error:", error);
     await storage.updateProjectStatus(projectId, "failed");
+    broadcastProjectUpdate(projectId, "failed");
     throw error;
   }
 }
+
+// 在文件末尾添加WebSocket服务器初始化代码到最后的return之前

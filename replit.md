@@ -14,13 +14,14 @@ An intelligent collaboration platform designed for financial regulatory consulti
 - Real-time agent collaboration monitoring
 - Knowledge base for regulatory policies and best practices
 
-**Current Status**: ✅ End-to-end workflow operational with full feature set
+**Current Status**: ✅ End-to-end workflow operational with full feature set + real-time updates
 - Requirements submission → Agent collaboration → Real-time progress monitoring → Document export is fully functional
 - **6 AI agents** implemented: Market Intelligence, Business Analyst, Solution Designer, Cost Estimator, Project Manager, Document Generator
-- Frontend-backend integration complete with real-time polling
+- Frontend-backend integration complete with **WebSocket real-time updates**
 - Dashboard with project overview and statistics
 - Knowledge base management for regulatory policies and best practices
 - Document export in JSON and Markdown formats
+- **Object storage integration** for file uploads (API endpoints ready)
 
 ## User Preferences
 
@@ -77,12 +78,16 @@ AI Model: DeepSeek (required) - all agents use DeepSeek API, not Anthropic/OpenA
 
 **Runtime**: Node.js with Express.js
 
-**API Design**: RESTful HTTP endpoints
+**API Design**: RESTful HTTP endpoints + WebSocket
 - `/api/projects` - Project CRUD and orchestration
 - `/api/projects/:id` - Get project details with requirement and agent tasks
 - `/api/projects/:id/start` - Trigger multi-agent workflow
 - `/api/knowledge` - Knowledge base CRUD operations
-- Real-time progress tracking via polling (3-second intervals)
+- `/api/objects/upload` - Get presigned URL for file upload
+- `/api/documents` - Set ACL policy for uploaded documents
+- `/objects/:objectPath(*)` - Download uploaded files (with ACL enforcement)
+- `/ws?projectId=<id>` - WebSocket connection for real-time project updates
+- Real-time progress tracking via WebSocket broadcasts
 
 **Agent System Architecture**:
 
@@ -110,7 +115,9 @@ AI Model: DeepSeek (required) - all agents use DeepSeek API, not Anthropic/OpenA
 - Express chosen for simplicity and ecosystem maturity over newer frameworks
 - Sequential agent workflow ensures output quality through staged refinement
 - AI provider abstraction prevents vendor lock-in and enables A/B testing
-- Polling-based progress updates chosen over WebSockets for simplicity (can be upgraded later)
+- **WebSocket-based real-time updates** for instant progress notifications
+- **Object storage integration** with ACL-based access control for file security
+- Lazy initialization of object storage to allow graceful degradation when unconfigured
 
 ### Data Layer
 
