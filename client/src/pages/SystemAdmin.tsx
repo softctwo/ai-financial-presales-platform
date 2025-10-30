@@ -28,11 +28,28 @@ interface AIModel {
 }
 
 interface SystemSetting {
+  id: number;
   key: string;
   value: string;
   category: string;
+  dataType: string;
   description?: string | null;
+  createdAt: Date;
   updatedAt: Date;
+}
+
+interface AuditLog {
+  id: number;
+  userId?: number | null;
+  username?: string | null;
+  action: string;
+  resource: string;
+  resourceId?: string | null;
+  details?: Record<string, any> | null;
+  ipAddress?: string | null;
+  userAgent?: string | null;
+  status: string;
+  createdAt: Date;
 }
 
 const PROVIDER_OPTIONS = [
@@ -51,6 +68,8 @@ export default function SystemAdmin() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("models");
   const [isAddModelDialogOpen, setIsAddModelDialogOpen] = useState(false);
+  const [isAddSettingDialogOpen, setIsAddSettingDialogOpen] = useState(false);
+  const [isEditSettingDialogOpen, setIsEditSettingDialogOpen] = useState(false);
   const [newModel, setNewModel] = useState({
     provider: "",
     displayName: "",
@@ -60,6 +79,14 @@ export default function SystemAdmin() {
     temperature: 0.7,
     isActive: true
   });
+  const [newSetting, setNewSetting] = useState({
+    key: "",
+    value: "",
+    category: "general",
+    dataType: "string",
+    description: ""
+  });
+  const [editingSetting, setEditingSetting] = useState<SystemSetting | null>(null);
 
   const { data: modelsData, isLoading: modelsLoading } = useQuery({
     queryKey: ["/api/admin/models"],
@@ -69,6 +96,11 @@ export default function SystemAdmin() {
   const { data: settingsData, isLoading: settingsLoading } = useQuery({
     queryKey: ["/api/admin/settings"],
     enabled: activeTab === "settings"
+  });
+
+  const { data: logsData, isLoading: logsLoading } = useQuery({
+    queryKey: ["/api/admin/audit-logs"],
+    enabled: activeTab === "logs"
   });
 
   const createModelMutation = useMutation({
@@ -153,8 +185,103 @@ export default function SystemAdmin() {
     createModelMutation.mutate(newModel);
   };
 
+  const handleAddSetting = () => {
+    if (!newSetting.key || !newSetting.value || !newSetting.category) {
+      toast({
+        title: "错误",
+        description: "请填写所有必填字段",
+        variant: "destructive"
+      });
+      return;
+    }
+    createSettingMutation.mutate(newSetting);
+  };
+
+  const handleEditSetting = () => {
+    if (!editingSetting || !editingSetting.value) {
+      toast({
+        title: "错误",
+        description: "请填写值",
+        variant: "destructive"
+      });
+      return;
+    }
+    updateSettingMutation.mutate({ key: editingSetting.key, value: editingSetting.value });
+  };
+
   const models = (modelsData as any)?.models || [];
   const settings = (settingsData as any)?.settings || [];
+  const logs = (logsData as any)?.logs || [];
+
+  const createSettingMutation = useMutation({
+    mutationFn: async (setting: any) => {
+      return await apiRequest("POST", "/api/admin/settings", setting);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/settings"] });
+      setIsAddSettingDialogOpen(false);
+      setNewSetting({
+        key: "",
+        value: "",
+        category: "general",
+        dataType: "string",
+        description: ""
+      });
+      toast({
+        title: "成功",
+        description: "系统设置已添加"
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "错误",
+        description: error.message || "添加系统设置失败",
+        variant: "destructive"
+      });
+    }
+  });
+
+  const updateSettingMutation = useMutation({
+    mutationFn: async ({ key, value }: { key: string; value: string }) => {
+      return await apiRequest("PATCH", `/api/admin/settings/${key}`, { value });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/settings"] });
+      setIsEditSettingDialogOpen(false);
+      setEditingSetting(null);
+      toast({
+        title: "成功",
+        description: "系统设置已更新"
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "错误",
+        description: error.message || "更新系统设置失败",
+        variant: "destructive"
+      });
+    }
+  });
+
+  const deleteSettingMutation = useMutation({
+    mutationFn: async (key: string) => {
+      return await apiRequest("DELETE", `/api/admin/settings/${key}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/admin/settings"] });
+      toast({
+        title: "成功",
+        description: "系统设置已删除"
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "错误",
+        description: error.message || "删除系统设置失败",
+        variant: "destructive"
+      });
+    }
+  });
 
   return (
     <div className="min-h-screen bg-background">
@@ -381,54 +508,242 @@ export default function SystemAdmin() {
           </TabsContent>
 
           <TabsContent value="settings" className="mt-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>系统参数配置</CardTitle>
-                <CardDescription>管理系统运行参数和配置项</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {settingsLoading ? (
-                  <div className="text-center py-8 text-muted-foreground">
-                    加载中...
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <h2 className="text-2xl font-bold">系统参数配置</h2>
+                <p className="text-muted-foreground">管理系统运行参数和配置项</p>
+              </div>
+              <Dialog open={isAddSettingDialogOpen} onOpenChange={setIsAddSettingDialogOpen}>
+                <DialogTrigger asChild>
+                  <Button data-testid="button-add-setting">
+                    <Plus className="h-4 w-4 mr-2" />
+                    添加设置
+                  </Button>
+                </DialogTrigger>
+                <DialogContent data-testid="dialog-add-setting">
+                  <DialogHeader>
+                    <DialogTitle>添加系统设置</DialogTitle>
+                    <DialogDescription>添加新的系统配置参数</DialogDescription>
+                  </DialogHeader>
+                  <div className="space-y-4 py-4">
+                    <div>
+                      <Label htmlFor="setting-key">键名 *</Label>
+                      <Input
+                        id="setting-key"
+                        value={newSetting.key}
+                        onChange={(e) => setNewSetting({ ...newSetting, key: e.target.value })}
+                        placeholder="例如: max_upload_size"
+                        data-testid="input-setting-key"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="setting-value">值 *</Label>
+                      <Input
+                        id="setting-value"
+                        value={newSetting.value}
+                        onChange={(e) => setNewSetting({ ...newSetting, value: e.target.value })}
+                        placeholder="例如: 10MB"
+                        data-testid="input-setting-value"
+                      />
+                    </div>
+                    <div>
+                      <Label htmlFor="setting-category">分类 *</Label>
+                      <Select value={newSetting.category} onValueChange={(v) => setNewSetting({ ...newSetting, category: v })}>
+                        <SelectTrigger id="setting-category" data-testid="select-setting-category">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="general">通用</SelectItem>
+                          <SelectItem value="ai">AI</SelectItem>
+                          <SelectItem value="notification">通知</SelectItem>
+                          <SelectItem value="security">安全</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label htmlFor="setting-dataType">数据类型</Label>
+                      <Select value={newSetting.dataType} onValueChange={(v) => setNewSetting({ ...newSetting, dataType: v })}>
+                        <SelectTrigger id="setting-dataType" data-testid="select-setting-dataType">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="string">字符串</SelectItem>
+                          <SelectItem value="number">数字</SelectItem>
+                          <SelectItem value="boolean">布尔值</SelectItem>
+                          <SelectItem value="json">JSON</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label htmlFor="setting-description">描述</Label>
+                      <Input
+                        id="setting-description"
+                        value={newSetting.description}
+                        onChange={(e) => setNewSetting({ ...newSetting, description: e.target.value })}
+                        placeholder="简要说明此设置的用途"
+                        data-testid="input-setting-description"
+                      />
+                    </div>
                   </div>
-                ) : settings.length === 0 ? (
-                  <div className="text-center py-8 text-muted-foreground">
-                    暂无系统设置
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {settings.map((setting: SystemSetting) => (
-                      <div
-                        key={setting.key}
-                        className="flex items-center justify-between p-4 border rounded-lg"
-                        data-testid={`setting-${setting.key}`}
-                      >
+                  <DialogFooter>
+                    <Button variant="outline" onClick={() => setIsAddSettingDialogOpen(false)} data-testid="button-cancel-add-setting">
+                      取消
+                    </Button>
+                    <Button onClick={handleAddSetting} disabled={createSettingMutation.isPending} data-testid="button-confirm-add-setting">
+                      {createSettingMutation.isPending ? "添加中..." : "添加"}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+
+            {settingsLoading ? (
+              <div className="text-center py-12 text-muted-foreground">
+                加载中...
+              </div>
+            ) : settings.length === 0 ? (
+              <Card>
+                <CardContent className="py-12 text-center">
+                  <Settings className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+                  <p className="text-muted-foreground mb-4">还没有配置系统参数</p>
+                  <Button onClick={() => setIsAddSettingDialogOpen(true)} data-testid="button-add-first-setting">
+                    <Plus className="h-4 w-4 mr-2" />
+                    添加第一个设置
+                  </Button>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid gap-4">
+                {settings.map((setting: SystemSetting) => (
+                  <Card key={setting.key} data-testid={`card-setting-${setting.key}`}>
+                    <CardHeader>
+                      <div className="flex items-start justify-between">
                         <div className="flex-1">
-                          <p className="font-medium">{setting.key}</p>
-                          <p className="text-sm text-muted-foreground">{setting.description || "无描述"}</p>
-                          <Badge variant="outline" className="mt-2">{setting.category}</Badge>
+                          <CardTitle className="text-base font-mono">{setting.key}</CardTitle>
+                          <CardDescription>{setting.description || "无描述"}</CardDescription>
+                          <div className="flex gap-2 mt-2">
+                            <Badge variant="outline">{setting.category}</Badge>
+                            <Badge variant="secondary">{setting.dataType}</Badge>
+                          </div>
                         </div>
-                        <div className="font-mono text-sm">{setting.value}</div>
+                        <div className="flex gap-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setEditingSetting(setting);
+                              setIsEditSettingDialogOpen(true);
+                            }}
+                            data-testid={`button-edit-${setting.key}`}
+                          >
+                            编辑
+                          </Button>
+                          <Button
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => deleteSettingMutation.mutate(setting.key)}
+                            disabled={deleteSettingMutation.isPending}
+                            data-testid={`button-delete-${setting.key}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
                       </div>
-                    ))}
+                    </CardHeader>
+                    <CardContent>
+                      <div className="font-mono text-sm bg-muted p-3 rounded">{setting.value}</div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
+
+            <Dialog open={isEditSettingDialogOpen} onOpenChange={setIsEditSettingDialogOpen}>
+              <DialogContent data-testid="dialog-edit-setting">
+                <DialogHeader>
+                  <DialogTitle>编辑系统设置</DialogTitle>
+                  <DialogDescription>修改 {editingSetting?.key} 的值</DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 py-4">
+                  <div>
+                    <Label htmlFor="edit-setting-value">值 *</Label>
+                    <Input
+                      id="edit-setting-value"
+                      value={editingSetting?.value || ""}
+                      onChange={(e) => setEditingSetting(editingSetting ? { ...editingSetting, value: e.target.value } : null)}
+                      data-testid="input-edit-setting-value"
+                    />
                   </div>
-                )}
-              </CardContent>
-            </Card>
+                </div>
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => { setIsEditSettingDialogOpen(false); setEditingSetting(null); }} data-testid="button-cancel-edit-setting">
+                    取消
+                  </Button>
+                  <Button onClick={handleEditSetting} disabled={updateSettingMutation.isPending} data-testid="button-confirm-edit-setting">
+                    {updateSettingMutation.isPending ? "更新中..." : "更新"}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
           </TabsContent>
 
           <TabsContent value="logs" className="mt-6">
-            <Card>
-              <CardHeader>
-                <CardTitle>审计日志</CardTitle>
-                <CardDescription>查看系统操作记录和审计信息</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="text-center py-8 text-muted-foreground">
-                  审计日志功能开发中...
-                </div>
-              </CardContent>
-            </Card>
+            <div className="mb-4">
+              <h2 className="text-2xl font-bold">审计日志</h2>
+              <p className="text-muted-foreground">查看系统操作记录和审计信息</p>
+            </div>
+
+            {logsLoading ? (
+              <div className="text-center py-12 text-muted-foreground">
+                加载中...
+              </div>
+            ) : logs.length === 0 ? (
+              <Card>
+                <CardContent className="py-12 text-center">
+                  <p className="text-muted-foreground">暂无审计日志</p>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="space-y-3">
+                {logs.map((log: AuditLog) => (
+                  <Card key={log.id} data-testid={`card-log-${log.id}`}>
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-2">
+                            <Badge variant={log.status === "success" ? "default" : "destructive"}>
+                              {log.status === "success" ? "成功" : "失败"}
+                            </Badge>
+                            <Badge variant="outline">{log.action}</Badge>
+                            <span className="text-sm font-medium">{log.resource}</span>
+                            {log.resourceId && (
+                              <span className="text-sm text-muted-foreground">#{log.resourceId}</span>
+                            )}
+                          </div>
+                          <div className="text-sm text-muted-foreground space-y-1">
+                            <div>
+                              <span className="font-medium">用户：</span>
+                              {log.username || "未知"}
+                              {log.userId && ` (ID: ${log.userId})`}
+                            </div>
+                            {log.details && Object.keys(log.details).length > 0 && (
+                              <div>
+                                <span className="font-medium">详情：</span>
+                                <span className="font-mono text-xs">{JSON.stringify(log.details)}</span>
+                              </div>
+                            )}
+                            <div>
+                              <span className="font-medium">时间：</span>
+                              {new Date(log.createdAt).toLocaleString('zh-CN')}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            )}
           </TabsContent>
         </Tabs>
       </div>

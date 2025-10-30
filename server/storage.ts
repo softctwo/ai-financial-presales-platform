@@ -29,12 +29,13 @@ import {
   users,
   roles,
   permissions,
+  userRoles,
   aiModels,
   systemSettings,
   auditLogs
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, and } from "drizzle-orm";
 
 export interface IStorage {
   // Projects
@@ -83,6 +84,24 @@ export interface IStorage {
   createAuditLog(log: InsertAuditLog): Promise<AuditLog>;
   getAllAuditLogs(limit?: number): Promise<AuditLog[]>;
   getAuditLogsByUser(userId: number, limit?: number): Promise<AuditLog[]>;
+
+  // Users
+  createUser(user: InsertUser): Promise<User>;
+  getAllUsers(): Promise<User[]>;
+  getUser(id: number): Promise<User | undefined>;
+  getUserByUsername(username: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  updateUser(id: number, data: Partial<User>): Promise<void>;
+  deleteUser(id: number): Promise<void>;
+
+  // User Roles
+  getUserRoles(userId: number): Promise<Role[]>;
+  assignUserRole(userId: number, roleId: number): Promise<void>;
+  removeUserRole(userId: number, roleId: number): Promise<void>;
+  
+  // Roles
+  getAllRoles(): Promise<Role[]>;
+  getRole(id: number): Promise<Role | undefined>;
 }
 
 export class DbStorage implements IStorage {
@@ -271,6 +290,72 @@ export class DbStorage implements IStorage {
       .where(eq(auditLogs.userId, userId))
       .orderBy(desc(auditLogs.createdAt))
       .limit(limit);
+  }
+
+  // Users
+  async createUser(user: InsertUser): Promise<User> {
+    const [created] = await db.insert(users).values(user).returning();
+    return created;
+  }
+
+  async getAllUsers(): Promise<User[]> {
+    return db.select().from(users).orderBy(desc(users.createdAt));
+  }
+
+  async getUser(id: number): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user;
+  }
+
+  async updateUser(id: number, data: Partial<User>): Promise<void> {
+    await db.update(users)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(users.id, id));
+  }
+
+  async deleteUser(id: number): Promise<void> {
+    await db.delete(users).where(eq(users.id, id));
+  }
+
+  // User Roles
+  async getUserRoles(userId: number): Promise<Role[]> {
+    const result = await db.select({ role: roles })
+      .from(userRoles)
+      .innerJoin(roles, eq(userRoles.roleId, roles.id))
+      .where(eq(userRoles.userId, userId));
+    return result.map(r => r.role);
+  }
+
+  async assignUserRole(userId: number, roleId: number): Promise<void> {
+    await db.insert(userRoles).values({ userId, roleId });
+  }
+
+  async removeUserRole(userId: number, roleId: number): Promise<void> {
+    await db.delete(userRoles)
+      .where(and(
+        eq(userRoles.userId, userId),
+        eq(userRoles.roleId, roleId)
+      ));
+  }
+
+  // Roles
+  async getAllRoles(): Promise<Role[]> {
+    return db.select().from(roles).orderBy(roles.name);
+  }
+
+  async getRole(id: number): Promise<Role | undefined> {
+    const [role] = await db.select().from(roles).where(eq(roles.id, id));
+    return role;
   }
 }
 

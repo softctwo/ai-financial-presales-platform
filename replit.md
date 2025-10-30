@@ -14,7 +14,7 @@ An intelligent collaboration platform designed for financial regulatory consulti
 - Real-time agent collaboration monitoring
 - Knowledge base for regulatory policies and best practices
 
-**Current Status**: ✅ End-to-end workflow operational with full feature set + real-time updates + file upload + Word export + system management
+**Current Status**: ✅ End-to-end workflow operational with full feature set + real-time updates + file upload + Word export + complete system management
 - Requirements submission → Agent collaboration → Real-time progress monitoring → Document export is fully functional
 - **6 AI agents** implemented: Market Intelligence, Business Analyst, Solution Designer, Cost Estimator, Project Manager, Document Generator
 - Frontend-backend integration complete with **WebSocket real-time updates**
@@ -23,7 +23,11 @@ An intelligent collaboration platform designed for financial regulatory consulti
 - Document export in **JSON, Markdown, and Word (.docx)** formats
 - **Object storage integration** for file uploads and document storage (fully implemented with UI)
 - **Word document generation**: Automatically generates professional Word documents from agent outputs
-- **System Management**: AI model configuration, system settings, and audit logs (AI model management UI completed)
+- **System Management** (fully implemented):
+  - **AI Model Management**: Complete CRUD + set default model (8 providers supported)
+  - **System Settings Management**: Create, edit, delete configuration parameters (categories: general, ai, notification, security)
+  - **Audit Logs**: View system operation history with detailed tracking
+  - **User Management Backend**: Complete CRUD API + role assignment (bcrypt password encryption)
 - **Multi-model support**: Configurable AI providers (Gemini 2.5 Pro, Kimi K2, GLM-4.6, Minimax, DeepSeek, Kat-coder, Longcat, OpenRouter)
 - **Navigation improvements**: All pages have return buttons to Dashboard
 
@@ -91,8 +95,15 @@ AI Model: DeepSeek (required) - all agents use DeepSeek API, not Anthropic/OpenA
      - Set default AI model for agent workflows
      - Configure model parameters (API endpoint, model name, max tokens, temperature)
      - Safety: Cannot delete the current default model
-   - **System Settings Tab**: Manage system configuration parameters (placeholder)
-   - **Audit Logs Tab**: View system operation audit trail (placeholder)
+   - **System Settings Tab**: Manage system configuration parameters
+     - Create, edit, delete configuration parameters
+     - Support for categories (general, ai, notification, security)
+     - Support for data types (string, number, boolean, json)
+     - Full CRUD operations with dialogs
+   - **Audit Logs Tab**: View system operation audit trail
+     - Display all system operations with detailed tracking
+     - Show operation status (success/failure), action type, resource
+     - Display user information and timestamp in Chinese format
    - Quick access from Dashboard
 
 **Key Components**:
@@ -121,8 +132,11 @@ AI Model: DeepSeek (required) - all agents use DeepSeek API, not Anthropic/OpenA
 - `/api/documents` - Set ACL policy for uploaded documents
 - `/objects/:objectPath(*)` - Download uploaded files and Word documents (with ACL enforcement)
 - `/api/admin/models` - AI model configuration CRUD (create, read, update, delete, set default)
-- `/api/admin/settings` - System settings management
-- `/api/admin/logs` - Audit log queries with filtering
+- `/api/admin/settings` - System settings management (create, read, update, delete)
+- `/api/admin/audit-logs` - Audit log queries with filtering
+- `/api/admin/users` - User management CRUD (create, read, update, delete)
+- `/api/admin/users/:id/roles` - User role assignment and removal
+- `/api/admin/roles` - Role management queries
 - `/ws?projectId=<id>` - WebSocket connection for real-time project updates
 - Real-time progress tracking via WebSocket broadcasts
 

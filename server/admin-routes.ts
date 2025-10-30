@@ -1,7 +1,8 @@
 import { Router } from "express";
 import { storage } from "./storage";
-import { insertAiModelSchema, insertSystemSettingSchema, insertAuditLogSchema } from "@shared/schema";
+import { insertAiModelSchema, insertSystemSettingSchema, insertAuditLogSchema, insertUserSchema } from "@shared/schema";
 import { AIProviderFactory } from "./ai/factory";
+import bcrypt from "bcrypt";
 
 const router = Router();
 
@@ -289,6 +290,248 @@ router.get("/audit-logs", async (req, res) => {
   } catch (error) {
     console.error("获取审计日志失败:", error);
     res.status(500).json({ success: false, error: "获取审计日志失败" });
+  }
+});
+
+// ===== User Management =====
+
+// 获取所有用户
+router.get("/users", async (req, res) => {
+  try {
+    const users = await storage.getAllUsers();
+    // 不返回密码哈希
+    const sanitizedUsers = users.map(u => {
+      const { passwordHash, ...rest } = u;
+      return rest;
+    });
+    res.json({ success: true, users: sanitizedUsers });
+  } catch (error) {
+    console.error("获取用户列表失败:", error);
+    res.status(500).json({ success: false, error: "获取用户列表失败" });
+  }
+});
+
+// 获取单个用户
+router.get("/users/:id", async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const user = await storage.getUser(id);
+    
+    if (!user) {
+      return res.status(404).json({ success: false, error: "用户不存在" });
+    }
+    
+    // 不返回密码哈希
+    const { passwordHash, ...sanitizedUser } = user;
+    res.json({ success: true, user: sanitizedUser });
+  } catch (error) {
+    console.error("获取用户失败:", error);
+    res.status(500).json({ success: false, error: "获取用户失败" });
+  }
+});
+
+// 创建用户
+router.post("/users", async (req, res) => {
+  try {
+    const { password, ...userData } = req.body;
+    
+    // 检查用户名和邮箱是否已存在
+    const existingByUsername = await storage.getUserByUsername(userData.username);
+    if (existingByUsername) {
+      return res.status(400).json({ success: false, error: "用户名已存在" });
+    }
+    
+    const existingByEmail = await storage.getUserByEmail(userData.email);
+    if (existingByEmail) {
+      return res.status(400).json({ success: false, error: "邮箱已存在" });
+    }
+    
+    // 生成密码哈希
+    const passwordHash = await bcrypt.hash(password, 10);
+    
+    const validated = insertUserSchema.parse({
+      ...userData,
+      passwordHash
+    });
+    
+    const user = await storage.createUser(validated);
+    
+    // 记录审计日志
+    await storage.createAuditLog({
+      username: "admin",
+      action: "create",
+      resource: "user",
+      resourceId: user.id.toString(),
+      details: { username: user.username, email: user.email } as Record<string, any>,
+      status: "success"
+    });
+    
+    // 不返回密码哈希
+    const { passwordHash: _, ...sanitizedUser } = user;
+    res.json({ success: true, user: sanitizedUser });
+  } catch (error) {
+    console.error("创建用户失败:", error);
+    res.status(400).json({ success: false, error: "创建用户失败" });
+  }
+});
+
+// 更新用户
+router.patch("/users/:id", async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const user = await storage.getUser(id);
+    
+    if (!user) {
+      return res.status(404).json({ success: false, error: "用户不存在" });
+    }
+    
+    const { password, ...updateData } = req.body;
+    
+    // 如果提供了新密码，更新密码哈希
+    if (password) {
+      updateData.passwordHash = await bcrypt.hash(password, 10);
+    }
+    
+    await storage.updateUser(id, updateData);
+    
+    // 记录审计日志
+    await storage.createAuditLog({
+      username: "admin",
+      action: "update",
+      resource: "user",
+      resourceId: id.toString(),
+      details: updateData as Record<string, any>,
+      status: "success"
+    });
+    
+    const updated = await storage.getUser(id);
+    if (updated) {
+      const { passwordHash, ...sanitizedUser } = updated;
+      res.json({ success: true, user: sanitizedUser });
+    }
+  } catch (error) {
+    console.error("更新用户失败:", error);
+    res.status(400).json({ success: false, error: "更新用户失败" });
+  }
+});
+
+// 删除用户
+router.delete("/users/:id", async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const user = await storage.getUser(id);
+    
+    if (!user) {
+      return res.status(404).json({ success: false, error: "用户不存在" });
+    }
+    
+    await storage.deleteUser(id);
+    
+    // 记录审计日志
+    await storage.createAuditLog({
+      username: "admin",
+      action: "delete",
+      resource: "user",
+      resourceId: id.toString(),
+      details: { username: user.username } as Record<string, any>,
+      status: "success"
+    });
+    
+    res.json({ success: true });
+  } catch (error) {
+    console.error("删除用户失败:", error);
+    res.status(500).json({ success: false, error: "删除用户失败" });
+  }
+});
+
+// 获取用户的角色
+router.get("/users/:id/roles", async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    const user = await storage.getUser(id);
+    
+    if (!user) {
+      return res.status(404).json({ success: false, error: "用户不存在" });
+    }
+    
+    const roles = await storage.getUserRoles(id);
+    res.json({ success: true, roles });
+  } catch (error) {
+    console.error("获取用户角色失败:", error);
+    res.status(500).json({ success: false, error: "获取用户角色失败" });
+  }
+});
+
+// 分配角色给用户
+router.post("/users/:id/roles", async (req, res) => {
+  try {
+    const userId = parseInt(req.params.id);
+    const { roleId } = req.body;
+    
+    const user = await storage.getUser(userId);
+    if (!user) {
+      return res.status(404).json({ success: false, error: "用户不存在" });
+    }
+    
+    const role = await storage.getRole(roleId);
+    if (!role) {
+      return res.status(404).json({ success: false, error: "角色不存在" });
+    }
+    
+    await storage.assignUserRole(userId, roleId);
+    
+    // 记录审计日志
+    await storage.createAuditLog({
+      username: "admin",
+      action: "assign_role",
+      resource: "user",
+      resourceId: userId.toString(),
+      details: { roleId, roleName: role.name } as Record<string, any>,
+      status: "success"
+    });
+    
+    res.json({ success: true });
+  } catch (error) {
+    console.error("分配角色失败:", error);
+    res.status(400).json({ success: false, error: "分配角色失败" });
+  }
+});
+
+// 移除用户角色
+router.delete("/users/:id/roles/:roleId", async (req, res) => {
+  try {
+    const userId = parseInt(req.params.id);
+    const roleId = parseInt(req.params.roleId);
+    
+    await storage.removeUserRole(userId, roleId);
+    
+    // 记录审计日志
+    await storage.createAuditLog({
+      username: "admin",
+      action: "remove_role",
+      resource: "user",
+      resourceId: userId.toString(),
+      details: { roleId } as Record<string, any>,
+      status: "success"
+    });
+    
+    res.json({ success: true });
+  } catch (error) {
+    console.error("移除用户角色失败:", error);
+    res.status(500).json({ success: false, error: "移除用户角色失败" });
+  }
+});
+
+// ===== Role Management =====
+
+// 获取所有角色
+router.get("/roles", async (req, res) => {
+  try {
+    const roles = await storage.getAllRoles();
+    res.json({ success: true, roles });
+  } catch (error) {
+    console.error("获取角色列表失败:", error);
+    res.status(500).json({ success: false, error: "获取角色列表失败" });
   }
 });
 
