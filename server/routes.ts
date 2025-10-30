@@ -6,6 +6,8 @@ import { BusinessAnalystAgent } from "./agents/businessAnalyst";
 import { SolutionDesignerAgent } from "./agents/solutionDesigner";
 import { CostEstimatorAgent } from "./agents/costEstimator";
 import { DocumentGeneratorAgent } from "./agents/documentGenerator";
+import { ProjectManagerAgent } from "./agents/projectManager";
+import { MarketIntelligenceAgent } from "./agents/marketIntelligence";
 import { z } from "zod";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -43,6 +45,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const tasks = [
         {
           projectId: project.id,
+          agentType: "market_intelligence",
+          status: "pending",
+          priority: 0,
+          dependsOn: []
+        },
+        {
+          projectId: project.id,
           agentType: "business_analyst",
           status: "pending",
           priority: 1,
@@ -53,7 +62,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           agentType: "solution_designer",
           status: "pending",
           priority: 2,
-          dependsOn: [] // 将在运行时设置依赖
+          dependsOn: []
         },
         {
           projectId: project.id,
@@ -64,9 +73,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         },
         {
           projectId: project.id,
-          agentType: "document_generator",
+          agentType: "project_manager",
           status: "pending",
           priority: 4,
+          dependsOn: []
+        },
+        {
+          projectId: project.id,
+          agentType: "document_generator",
+          status: "pending",
+          priority: 5,
           dependsOn: []
         }
       ];
@@ -206,13 +222,39 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
   try {
     const tasks = await storage.getAgentTasksByProjectId(projectId);
     
+    // 0. 市场情报分析（并行执行）
+    const marketIntelligenceTask = tasks.find(t => t.agentType === "market_intelligence");
+    let intelligenceResult = null;
+    if (marketIntelligenceTask) {
+      await storage.updateAgentTaskStatus(marketIntelligenceTask.id, "running", 0, "正在收集市场情报...");
+      
+      const marketIntelligence = new MarketIntelligenceAgent();
+      intelligenceResult = await marketIntelligence.analyze({
+        industry: project.industry,
+        regulatoryType: project.regulatoryType,
+        competitorAnalysis: true
+      }, async (progress, message) => {
+        await storage.updateAgentTaskStatus(marketIntelligenceTask.id, "running", progress, message);
+      });
+
+      await storage.createTaskOutput({
+        taskId: marketIntelligenceTask.id,
+        outputType: "intelligence",
+        content: intelligenceResult,
+        summary: intelligenceResult.summary
+      });
+
+      await storage.completeAgentTask(marketIntelligenceTask.id);
+    }
+
     // 1. 业务分析
     const businessAnalystTask = tasks.find(t => t.agentType === "business_analyst");
+    let analysisResult;
     if (businessAnalystTask) {
       await storage.updateAgentTaskStatus(businessAnalystTask.id, "running", 0, "正在分析客户需求...");
       
       const businessAnalyst = new BusinessAnalystAgent();
-      const analysisResult = await businessAnalyst.analyze({
+      analysisResult = await businessAnalyst.analyze({
         clientName: project.clientName,
         industry: project.industry,
         regulatoryType: project.regulatoryType,
@@ -234,21 +276,26 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
 
       await storage.completeAgentTask(businessAnalystTask.id);
 
-      // 2. 方案设计
-      const solutionDesignerTask = tasks.find(t => t.agentType === "solution_designer");
-      if (solutionDesignerTask) {
-        await storage.updateAgentTaskStatus(solutionDesignerTask.id, "running", 0, "正在设计技术方案...");
-        
-        const solutionDesigner = new SolutionDesignerAgent();
-        const designResult = await solutionDesigner.design({
-          projectName: project.name,
-          businessAnalysis: analysisResult,
-          clientRequirements: requirement.description,
-          budget: requirement.budget,
-          timeline: requirement.timeline
-        }, async (progress, message) => {
-          await storage.updateAgentTaskStatus(solutionDesignerTask.id, "running", progress, message);
-        });
+    } else {
+      throw new Error("业务分析任务未找到");
+    }
+
+    // 2. 方案设计
+    const solutionDesignerTask = tasks.find(t => t.agentType === "solution_designer");
+    let designResult;
+    if (solutionDesignerTask) {
+      await storage.updateAgentTaskStatus(solutionDesignerTask.id, "running", 0, "正在设计技术方案...");
+      
+      const solutionDesigner = new SolutionDesignerAgent();
+      designResult = await solutionDesigner.design({
+        projectName: project.name,
+        businessAnalysis: analysisResult,
+        clientRequirements: requirement.description,
+        budget: requirement.budget,
+        timeline: requirement.timeline
+      }, async (progress, message) => {
+        await storage.updateAgentTaskStatus(solutionDesignerTask.id, "running", progress, message);
+      });
 
         await storage.createTaskOutput({
           taskId: solutionDesignerTask.id,
@@ -257,21 +304,25 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
           summary: designResult.summary
         });
 
-        await storage.completeAgentTask(solutionDesignerTask.id);
+      await storage.completeAgentTask(solutionDesignerTask.id);
+    } else {
+      throw new Error("方案设计任务未找到");
+    }
 
-        // 3. 成本估算
-        const costEstimatorTask = tasks.find(t => t.agentType === "cost_estimator");
-        if (costEstimatorTask) {
-          await storage.updateAgentTaskStatus(costEstimatorTask.id, "running", 0, "正在进行成本估算...");
-          
-          const costEstimator = new CostEstimatorAgent();
-          const costResult = await costEstimator.estimate({
-            projectName: project.name,
-            solutionDesign: designResult,
-            timeline: requirement.timeline
-          }, async (progress, message) => {
-            await storage.updateAgentTaskStatus(costEstimatorTask.id, "running", progress, message);
-          });
+    // 3. 成本估算
+    const costEstimatorTask = tasks.find(t => t.agentType === "cost_estimator");
+    let costResult;
+    if (costEstimatorTask) {
+      await storage.updateAgentTaskStatus(costEstimatorTask.id, "running", 0, "正在进行成本估算...");
+      
+      const costEstimator = new CostEstimatorAgent();
+      costResult = await costEstimator.estimate({
+        projectName: project.name,
+        solutionDesign: designResult,
+        timeline: requirement.timeline
+      }, async (progress, message) => {
+        await storage.updateAgentTaskStatus(costEstimatorTask.id, "running", progress, message);
+      });
 
           await storage.createTaskOutput({
             taskId: costEstimatorTask.id,
@@ -280,40 +331,67 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
             summary: costResult.summary
           });
 
-          await storage.completeAgentTask(costEstimatorTask.id);
-
-          // 4. 文档生成
-          const documentGeneratorTask = tasks.find(t => t.agentType === "document_generator");
-          if (documentGeneratorTask) {
-            await storage.updateAgentTaskStatus(documentGeneratorTask.id, "running", 0, "正在生成项目文档...");
-            
-            const documentGenerator = new DocumentGeneratorAgent();
-            const documents = await documentGenerator.generate({
-              projectName: project.name,
-              clientName: project.clientName,
-              businessAnalysis: analysisResult,
-              solutionDesign: designResult,
-              costEstimation: costResult,
-              documentType: "all"
-            }, async (progress, message) => {
-              await storage.updateAgentTaskStatus(documentGeneratorTask.id, "running", progress, message);
-            });
-
-            await storage.createTaskOutput({
-              taskId: documentGeneratorTask.id,
-              outputType: "document",
-              content: documents,
-              summary: documents.summary
-            });
-
-            await storage.completeAgentTask(documentGeneratorTask.id);
-          }
-        }
-      }
-
-      // 更新项目状态为完成
-      await storage.updateProjectStatus(projectId, "completed");
+      await storage.completeAgentTask(costEstimatorTask.id);
+    } else {
+      throw new Error("成本估算任务未找到");
     }
+
+    // 4. 项目管理规划
+    const projectManagerTask = tasks.find(t => t.agentType === "project_manager");
+    let projectPlan;
+    if (projectManagerTask) {
+      await storage.updateAgentTaskStatus(projectManagerTask.id, "running", 0, "正在制定项目计划...");
+      
+      const projectManager = new ProjectManagerAgent();
+      projectPlan = await projectManager.plan({
+        projectName: project.name,
+        businessAnalysis: analysisResult,
+        solutionDesign: designResult,
+        costEstimation: costResult,
+        timeline: requirement.timeline
+      }, async (progress, message) => {
+        await storage.updateAgentTaskStatus(projectManagerTask.id, "running", progress, message);
+      });
+
+      await storage.createTaskOutput({
+        taskId: projectManagerTask.id,
+        outputType: "plan",
+        content: projectPlan,
+        summary: projectPlan.summary
+      });
+
+      await storage.completeAgentTask(projectManagerTask.id);
+    }
+
+    // 5. 文档生成
+    const documentGeneratorTask = tasks.find(t => t.agentType === "document_generator");
+    if (documentGeneratorTask) {
+      await storage.updateAgentTaskStatus(documentGeneratorTask.id, "running", 0, "正在生成项目文档...");
+      
+      const documentGenerator = new DocumentGeneratorAgent();
+      const documents = await documentGenerator.generate({
+        projectName: project.name,
+        clientName: project.clientName,
+        businessAnalysis: analysisResult,
+        solutionDesign: designResult,
+        costEstimation: costResult,
+        documentType: "all"
+      }, async (progress, message) => {
+        await storage.updateAgentTaskStatus(documentGeneratorTask.id, "running", progress, message);
+      });
+
+      await storage.createTaskOutput({
+        taskId: documentGeneratorTask.id,
+        outputType: "document",
+        content: documents,
+        summary: documents.summary
+      });
+
+      await storage.completeAgentTask(documentGeneratorTask.id);
+    }
+
+    // 更新项目状态为完成
+    await storage.updateProjectStatus(projectId, "completed");
   } catch (error) {
     console.error("Agent workflow error:", error);
     await storage.updateProjectStatus(projectId, "failed");

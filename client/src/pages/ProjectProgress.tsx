@@ -12,17 +12,112 @@ import {
   PlayCircle,
   FileText,
   ArrowLeft,
-  RefreshCw
+  RefreshCw,
+  Download
 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 
 export default function ProjectProgress() {
   const { id } = useParams();
   const [, setLocation] = useLocation();
+  const { toast } = useToast();
   
   const { data, isLoading, refetch } = useQuery({
     queryKey: [`/api/projects/${id}`],
     refetchInterval: 3000, // 每3秒刷新一次
   });
+
+  // 导出文档功能
+  const exportDocuments = (format: "json" | "markdown") => {
+    if (!data) return;
+
+    const { project, requirement, tasks } = data;
+
+    if (format === "json") {
+      // 导出为JSON
+      const exportData = {
+        project: {
+          name: project.name,
+          clientName: project.clientName,
+          industry: project.industry,
+          regulatoryType: project.regulatoryType,
+          status: project.status
+        },
+        requirement: {
+          description: requirement.description,
+          budget: requirement.budget,
+          timeline: requirement.timeline,
+          tags: requirement.tags
+        },
+        agentOutputs: tasks.map((task: any) => ({
+          agentType: task.agentType,
+          status: task.status,
+          outputs: task.outputs
+        }))
+      };
+
+      const jsonString = JSON.stringify(exportData, null, 2);
+      const blob = new Blob([jsonString], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${project.name.replace(/\s+/g, '_')}_${Date.now()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      toast({
+        title: "导出成功",
+        description: "项目数据已导出为JSON格式"
+      });
+    } else if (format === "markdown") {
+      // 导出为Markdown
+      let markdown = `# ${project.name}\n\n`;
+      markdown += `**客户名称**: ${project.clientName}\n`;
+      markdown += `**行业类型**: ${project.industry}\n`;
+      markdown += `**监管类型**: ${project.regulatoryType}\n`;
+      markdown += `**项目状态**: ${project.status}\n\n`;
+      
+      markdown += `## 需求描述\n\n${requirement.description}\n\n`;
+      if (requirement.budget) markdown += `**预算**: ${requirement.budget}\n`;
+      if (requirement.timeline) markdown += `**时间**: ${requirement.timeline}\n\n`;
+
+      markdown += `## 智能体协作结果\n\n`;
+      
+      tasks.forEach((task: any) => {
+        const agentName = getAgentName(task.agentType);
+        markdown += `### ${agentName}\n\n`;
+        markdown += `**状态**: ${getStatusText(task.status)}\n`;
+        markdown += `**进度**: ${task.progress || 0}%\n\n`;
+
+        if (task.outputs && task.outputs.length > 0) {
+          task.outputs.forEach((output: any) => {
+            markdown += `#### ${output.outputType}\n\n`;
+            if (output.summary) {
+              markdown += `${output.summary}\n\n`;
+            }
+            markdown += `\`\`\`json\n${JSON.stringify(output.content, null, 2)}\n\`\`\`\n\n`;
+          });
+        }
+      });
+
+      const blob = new Blob([markdown], { type: 'text/markdown' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${project.name.replace(/\s+/g, '_')}_${Date.now()}.md`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      toast({
+        title: "导出成功",
+        description: "项目文档已导出为Markdown格式"
+      });
+    }
+  };
 
   if (isLoading) {
     return (
@@ -99,9 +194,19 @@ export default function ProjectProgress() {
           <Badge variant={project.status === "completed" ? "default" : "secondary"}>
             {getStatusText(project.status)}
           </Badge>
-          <Button variant="outline" size="icon" onClick={() => refetch()}>
+          <Button variant="outline" size="icon" onClick={() => refetch()} data-testid="button-refresh">
             <RefreshCw className="w-4 h-4" />
           </Button>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" onClick={() => exportDocuments("json")} data-testid="button-export-json">
+              <Download className="w-4 h-4 mr-2" />
+              导出JSON
+            </Button>
+            <Button variant="outline" onClick={() => exportDocuments("markdown")} data-testid="button-export-markdown">
+              <Download className="w-4 h-4 mr-2" />
+              导出Markdown
+            </Button>
+          </div>
         </div>
       </div>
 

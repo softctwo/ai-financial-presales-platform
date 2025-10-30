@@ -6,11 +6,11 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Header from "@/components/Header";
 
 // Import pages
-import DashboardExample from "@/components/examples/Dashboard";
+import Dashboard from "@/pages/Dashboard";
 import AgentCardExample from "@/components/examples/AgentCard";
 import ClientRequirementForm from "@/components/ClientRequirementForm";
 import ProjectTimelineExample from "@/components/examples/ProjectTimeline";
-import KnowledgeBaseExample from "@/components/examples/KnowledgeBase";
+import KnowledgeBase from "@/pages/KnowledgeBase";
 import CostEstimatorExample from "@/components/examples/CostEstimator";
 import ProjectProgress from "@/pages/ProjectProgress";
 
@@ -103,12 +103,13 @@ function Navigation() {
 function Router() {
   return (
     <Switch>
-      <Route path="/dashboard" component={DashboardExample} />
+      <Route path="/" component={Dashboard} />
+      <Route path="/dashboard" component={Dashboard} />
       <Route path="/agents" component={AgentCardExample} />
       <Route path="/requirements" component={ClientRequirementForm} />
       <Route path="/project/:id" component={ProjectProgress} />
       <Route path="/timeline" component={ProjectTimelineExample} />
-      <Route path="/knowledge" component={KnowledgeBaseExample} />
+      <Route path="/knowledge" component={KnowledgeBase} />
       <Route path="/cost" component={CostEstimatorExample} />
       <Route component={Navigation} />
     </Switch>
