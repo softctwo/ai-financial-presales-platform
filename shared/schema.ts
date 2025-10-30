@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, timestamp, jsonb, boolean } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, timestamp, jsonb, boolean, doublePrecision } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -207,12 +207,11 @@ export const aiModels = pgTable("ai_models", {
   provider: text("provider").notNull(), // gemini, kimi, glm, minimax-cn, minimax-intl, deepseek, kat-coder, longcat, openrouter
   modelName: text("model_name").notNull(),
   displayName: text("display_name").notNull(),
-  apiEndpoint: text("api_endpoint"),
-  apiKeyConfigured: boolean("api_key_configured").default(false),
-  enabled: boolean("enabled").default(false),
-  isDefault: boolean("is_default").default(false),
+  apiEndpoint: text("api_endpoint").notNull(),
+  isActive: boolean("is_active").default(true).notNull(),
+  isDefault: boolean("is_default").default(false).notNull(),
   maxTokens: integer("max_tokens").default(8000),
-  temperature: integer("temperature").default(70), // 0-100, 存储为整数，实际使用时除以100
+  temperature: doublePrecision("temperature").default(0.7), // 0-2, 存储为浮点数
   config: jsonb("config").$type<Record<string, any>>().default({}),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),

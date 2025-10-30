@@ -13,6 +13,7 @@ import ProjectTimelineExample from "@/components/examples/ProjectTimeline";
 import KnowledgeBase from "@/pages/KnowledgeBase";
 import CostEstimatorExample from "@/components/examples/CostEstimator";
 import ProjectProgress from "@/pages/ProjectProgress";
+import SystemAdmin from "@/pages/SystemAdmin";
 
 // Navigation component
 import { Card, CardContent } from "@/components/ui/card";
@@ -111,6 +112,7 @@ function Router() {
       <Route path="/timeline" component={ProjectTimelineExample} />
       <Route path="/knowledge" component={KnowledgeBase} />
       <Route path="/cost" component={CostEstimatorExample} />
+      <Route path="/admin" component={SystemAdmin} />
       <Route component={Navigation} />
     </Switch>
   );

@@ -11,7 +11,8 @@ import {
   Plus,
   Brain,
   FileText,
-  ArrowRight
+  ArrowRight,
+  Settings
 } from "lucide-react";
 import { useLocation } from "wouter";
 
@@ -171,7 +172,7 @@ export default function Dashboard() {
       </div>
 
       {/* 快速操作 */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="hover-elevate active-elevate-2 cursor-pointer" onClick={() => setLocation("/requirements")}>
           <CardContent className="p-6 flex items-center gap-4">
             <div className="bg-primary/10 p-3 rounded-lg">
@@ -206,6 +207,19 @@ export default function Dashboard() {
             <div className="flex-1">
               <h3 className="font-medium">智能体概览</h3>
               <p className="text-sm text-muted-foreground">查看所有AI智能体状态</p>
+            </div>
+            <ArrowRight className="w-5 h-5 text-muted-foreground" />
+          </CardContent>
+        </Card>
+
+        <Card className="hover-elevate active-elevate-2 cursor-pointer" onClick={() => setLocation("/admin")} data-testid="card-system-admin">
+          <CardContent className="p-6 flex items-center gap-4">
+            <div className="bg-primary/10 p-3 rounded-lg">
+              <Settings className="w-6 h-6 text-primary" />
+            </div>
+            <div className="flex-1">
+              <h3 className="font-medium">系统管理</h3>
+              <p className="text-sm text-muted-foreground">AI模型配置、参数设置和日志</p>
             </div>
             <ArrowRight className="w-5 h-5 text-muted-foreground" />
           </CardContent>

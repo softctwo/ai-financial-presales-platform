@@ -14,7 +14,7 @@ An intelligent collaboration platform designed for financial regulatory consulti
 - Real-time agent collaboration monitoring
 - Knowledge base for regulatory policies and best practices
 
-**Current Status**: ✅ End-to-end workflow operational with full feature set + real-time updates + file upload + Word export
+**Current Status**: ✅ End-to-end workflow operational with full feature set + real-time updates + file upload + Word export + system management
 - Requirements submission → Agent collaboration → Real-time progress monitoring → Document export is fully functional
 - **6 AI agents** implemented: Market Intelligence, Business Analyst, Solution Designer, Cost Estimator, Project Manager, Document Generator
 - Frontend-backend integration complete with **WebSocket real-time updates**
@@ -23,6 +23,8 @@ An intelligent collaboration platform designed for financial regulatory consulti
 - Document export in **JSON, Markdown, and Word (.docx)** formats
 - **Object storage integration** for file uploads and document storage (fully implemented with UI)
 - **Word document generation**: Automatically generates professional Word documents from agent outputs
+- **System Management**: AI model configuration, system settings, and audit logs (AI model management UI completed)
+- **Multi-model support**: Configurable AI providers (Gemini 2.5 Pro, Kimi K2, GLM-4.6, Minimax, DeepSeek, Kat-coder, Longcat, OpenRouter)
 - **Navigation improvements**: All pages have return buttons to Dashboard
 
 ## User Preferences
@@ -52,6 +54,7 @@ AI Model: DeepSeek (required) - all agents use DeepSeek API, not Anthropic/OpenA
 - `/project/:id` - View project progress with real-time agent collaboration monitoring
 - `/knowledge` - Browse and search regulatory knowledge base
 - `/agents` - Agent showcase (example/demo)
+- `/admin` - System management (AI models, settings, audit logs)
 
 **Key Pages**:
 1. **Dashboard** (`client/src/pages/Dashboard.tsx`)
@@ -82,6 +85,16 @@ AI Model: DeepSeek (required) - all agents use DeepSeek API, not Anthropic/OpenA
    - Add new knowledge entries (UI complete)
    - Returns to Dashboard button
 
+5. **System Management** (`client/src/pages/SystemAdmin.tsx`)
+   - **AI Model Management Tab**: Configure and manage AI model providers
+     - Add/delete AI models with provider selection (8 providers supported)
+     - Set default AI model for agent workflows
+     - Configure model parameters (API endpoint, model name, max tokens, temperature)
+     - Safety: Cannot delete the current default model
+   - **System Settings Tab**: Manage system configuration parameters (placeholder)
+   - **Audit Logs Tab**: View system operation audit trail (placeholder)
+   - Quick access from Dashboard
+
 **Key Components**:
 - **FileUpload** (`client/src/components/FileUpload.tsx`)
   - Handles file selection, upload to object storage, progress tracking
@@ -107,6 +120,9 @@ AI Model: DeepSeek (required) - all agents use DeepSeek API, not Anthropic/OpenA
 - `/api/objects/upload` - Get presigned URL for file upload
 - `/api/documents` - Set ACL policy for uploaded documents
 - `/objects/:objectPath(*)` - Download uploaded files and Word documents (with ACL enforcement)
+- `/api/admin/models` - AI model configuration CRUD (create, read, update, delete, set default)
+- `/api/admin/settings` - System settings management
+- `/api/admin/logs` - Audit log queries with filtering
 - `/ws?projectId=<id>` - WebSocket connection for real-time project updates
 - Real-time progress tracking via WebSocket broadcasts
 

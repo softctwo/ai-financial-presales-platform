@@ -8,7 +8,7 @@ const router = Router();
 // ===== AI Models Management =====
 
 // 获取所有AI模型配置
-router.get("/ai-models", async (req, res) => {
+router.get("/models", async (req, res) => {
   try {
     const models = await storage.getAllAiModels();
     res.json({ success: true, models });
@@ -19,7 +19,7 @@ router.get("/ai-models", async (req, res) => {
 });
 
 // 获取单个AI模型配置
-router.get("/ai-models/:id", async (req, res) => {
+router.get("/models/:id", async (req, res) => {
   try {
     const id = parseInt(req.params.id);
     const model = await storage.getAiModel(id);
@@ -36,7 +36,7 @@ router.get("/ai-models/:id", async (req, res) => {
 });
 
 // 创建AI模型配置
-router.post("/ai-models", async (req, res) => {
+router.post("/models", async (req, res) => {
   try {
     const validated = insertAiModelSchema.parse(req.body);
     const model = await storage.createAiModel(validated);
@@ -59,7 +59,7 @@ router.post("/ai-models", async (req, res) => {
 });
 
 // 更新AI模型配置
-router.patch("/ai-models/:id", async (req, res) => {
+router.patch("/models/:id", async (req, res) => {
   try {
     const id = parseInt(req.params.id);
     const model = await storage.getAiModel(id);
@@ -89,13 +89,18 @@ router.patch("/ai-models/:id", async (req, res) => {
 });
 
 // 删除AI模型配置
-router.delete("/ai-models/:id", async (req, res) => {
+router.delete("/models/:id", async (req, res) => {
   try {
     const id = parseInt(req.params.id);
     const model = await storage.getAiModel(id);
     
     if (!model) {
       return res.status(404).json({ success: false, error: "AI模型不存在" });
+    }
+    
+    // 禁止删除默认模型
+    if (model.isDefault) {
+      return res.status(400).json({ success: false, error: "无法删除默认AI模型，请先设置其他模型为默认" });
     }
     
     await storage.deleteAiModel(id);
@@ -118,7 +123,7 @@ router.delete("/ai-models/:id", async (req, res) => {
 });
 
 // 设置默认AI模型
-router.post("/ai-models/:id/set-default", async (req, res) => {
+router.post("/models/:id/set-default", async (req, res) => {
   try {
     const id = parseInt(req.params.id);
     const model = await storage.getAiModel(id);
@@ -127,7 +132,7 @@ router.post("/ai-models/:id/set-default", async (req, res) => {
       return res.status(404).json({ success: false, error: "AI模型不存在" });
     }
     
-    if (!model.enabled) {
+    if (!model.isActive) {
       return res.status(400).json({ success: false, error: "只能将已启用的模型设为默认" });
     }
     
