@@ -16,13 +16,16 @@ import {
   Download,
   Tag,
   Star,
-  Filter
+  Filter,
+  ArrowLeft
 } from "lucide-react";
+import { useLocation } from "wouter";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 
 export default function KnowledgeBase() {
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState("all");
   const [filterCategory, setFilterCategory] = useState("all");
@@ -93,6 +96,18 @@ export default function KnowledgeBase() {
 
   return (
     <div className="max-w-7xl mx-auto p-6 space-y-6">
+      {/* 返回按钮 */}
+      <div className="flex items-center gap-4">
+        <Button
+          variant="ghost"
+          onClick={() => setLocation("/dashboard")}
+          data-testid="button-back-dashboard"
+        >
+          <ArrowLeft className="h-4 w-4 mr-2" />
+          返回仪表板
+        </Button>
+      </div>
+
       {/* 页面标题 */}
       <div className="flex items-center justify-between">
         <div>
