@@ -42,6 +42,10 @@ export type AIProviderType =
   | "openai"
   | "anthropic"
   | "gemini"
-  | "zhipu"
   | "kimi"
-  | "minimax";
+  | "glm"
+  | "minimax-cn"
+  | "minimax-intl"
+  | "kat-coder"
+  | "longcat"
+  | "openrouter";

@@ -1,5 +1,70 @@
 import { AIProvider, AIProviderType } from "./types";
 import { DeepSeekProvider } from "./deepseek";
+import { OpenAICompatibleProvider } from "./openai-compatible";
+
+// AI模型配置映射
+const AI_MODEL_CONFIGS = {
+  "gemini": {
+    name: "Gemini",
+    envKey: "GEMINI_API_KEY",
+    baseUrl: "https://generativelanguage.googleapis.com/v1beta",
+    defaultModel: "gemini-2.5-pro"
+  },
+  "kimi": {
+    name: "Kimi",
+    envKey: "KIMI_API_KEY",
+    baseUrl: "https://api.moonshot.cn/v1",
+    defaultModel: "moonshot-v1-k2"
+  },
+  "glm": {
+    name: "GLM",
+    envKey: "GLM_API_KEY",
+    baseUrl: "https://open.bigmodel.cn/api/paas/v4",
+    defaultModel: "glm-4-6"
+  },
+  "minimax-cn": {
+    name: "Minimax CN",
+    envKey: "MINIMAX_CN_API_KEY",
+    baseUrl: "https://api.minimax.chat/v1",
+    defaultModel: "abab6.5-chat"
+  },
+  "minimax-intl": {
+    name: "Minimax Intl",
+    envKey: "MINIMAX_INTL_API_KEY",
+    baseUrl: "https://api.minimaxi.chat/v1",
+    defaultModel: "abab6.5-chat"
+  },
+  "kat-coder": {
+    name: "Kat Coder",
+    envKey: "KAT_CODER_API_KEY",
+    baseUrl: "https://api.katcoder.ai/v1",
+    defaultModel: "kat-coder-latest"
+  },
+  "longcat": {
+    name: "LongCat",
+    envKey: "LONGCAT_API_KEY",
+    baseUrl: "https://api.longcat.ai/v1",
+    defaultModel: "longcat-latest"
+  },
+  "openrouter": {
+    name: "OpenRouter",
+    envKey: "OPENROUTER_API_KEY",
+    baseUrl: "https://openrouter.ai/api/v1",
+    defaultModel: "anthropic/claude-3.5-sonnet"
+  },
+  "openai": {
+    name: "OpenAI",
+    envKey: "OPENAI_API_KEY",
+    baseUrl: "https://api.openai.com/v1",
+    defaultModel: "gpt-4"
+  },
+  "anthropic": {
+    name: "Anthropic",
+    envKey: "ANTHROPIC_API_KEY",
+    baseUrl: "https://api.anthropic.com/v1",
+    defaultModel: "claude-3-5-sonnet-20241022"
+  }
+} as const;
 
 // AI Provider 工厂类
 export class AIProviderFactory {
@@ -23,29 +88,29 @@ export class AIProviderFactory {
         provider = new DeepSeekProvider(deepseekKey);
         break;
 
-      case "openai":
-        // TODO: 实现 OpenAI Provider
-        throw new Error("OpenAI provider not implemented yet");
-
-      case "anthropic":
-        // TODO: 实现 Anthropic Provider
-        throw new Error("Anthropic provider not implemented yet");
-
       case "gemini":
-        // TODO: 实现 Gemini Provider
-        throw new Error("Gemini provider not implemented yet");
-
-      case "zhipu":
-        // TODO: 实现智谱 Provider
-        throw new Error("Zhipu provider not implemented yet");
-
       case "kimi":
-        // TODO: 实现 KIMI Provider
-        throw new Error("KIMI provider not implemented yet");
-
-      case "minimax":
-        // TODO: 实现 MiniMax Provider
-        throw new Error("MiniMax provider not implemented yet");
+      case "glm":
+      case "minimax-cn":
+      case "minimax-intl":
+      case "kat-coder":
+      case "longcat":
+      case "openrouter":
+      case "openai":
+      case "anthropic": {
+        const config = AI_MODEL_CONFIGS[type];
+        const apiKey = process.env[config.envKey];
+        if (!apiKey) {
+          throw new Error(`${config.envKey} environment variable is not set`);
+        }
+        provider = new OpenAICompatibleProvider(
+          config.name,
+          apiKey,
+          config.baseUrl,
+          config.defaultModel
+        );
+        break;
+      }
 
       default:
         throw new Error(`Unsupported AI provider type: ${type}`);
@@ -64,6 +129,19 @@ export class AIProviderFactory {
   // 清除缓存的 Provider（用于测试或重置）
   static clearProviders(): void {
     this.providers.clear();
+  }
+
+  // 获取所有支持的provider配置信息
+  static getAllProviderConfigs() {
+    return {
+      deepseek: {
+        name: "DeepSeek",
+        envKey: "DEEPSEEK_API_KEY",
+        baseUrl: "https://api.deepseek.com/v1",
+        defaultModel: "deepseek-chat"
+      },
+      ...AI_MODEL_CONFIGS
+    };
   }
 }
 
