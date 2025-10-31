@@ -1,8 +1,8 @@
-# Financial Regulatory AI Multi-Agent Platform
+# 智能金融售前辅助平台 (AI-Powered Financial Pre-sales Platform)
 
 ## Overview
 
-An intelligent collaboration platform designed for financial regulatory consulting teams. It automates and streamlines the analysis of client requirements, solution design, cost estimation, and documentation generation for financial regulatory compliance projects (banking, insurance, securities supervision). The platform transforms manual consulting workflows into AI-assisted multi-agent collaboration, significantly improving efficiency.
+An intelligent collaboration platform designed for financial pre-sales teams. It automates and streamlines the analysis of client requirements, solution design, cost estimation, and documentation generation for financial regulatory compliance projects (banking, insurance, securities supervision). The platform transforms manual consulting workflows into AI-assisted multi-agent collaboration, significantly improving efficiency.
 
 **Core Functionality**:
 - Automated client requirement intake and business analysis.
@@ -16,7 +16,7 @@ An intelligent collaboration platform designed for financial regulatory consulti
 
 ## Recent Changes
 
-### October 31, 2025 - RAG Knowledge Base Implementation & UI Enhancements
+### October 31, 2025 - RAG Knowledge Base Implementation & System Rebranding
 1. **RAG (Retrieval-Augmented Generation) Knowledge Base**
    - **Database Layer**: Enabled pgvector extension for vector similarity search
    - **Schema**: Added 4 new tables (knowledge_documents, knowledge_chunks, rag_queries, rag_feedback)
@@ -29,18 +29,33 @@ An intelligent collaboration platform designed for financial regulatory consulti
      - Batch processing with rate limiting
    - **API Endpoints**:
      - POST /api/rag/documents/upload - Upload and process documents asynchronously
+     - POST /api/rag/query - Semantic search with answer generation
+     - POST /api/rag/feedback - User feedback on query results
      - GET /api/rag/documents - List all knowledge documents
      - DELETE /api/rag/documents/:id - Delete document and chunks
-   - **Storage Layer**: Added 6 methods for document/chunk CRUD operations
+   - **Storage Layer**: Added 10 methods for document/chunk/query/feedback CRUD operations
    - **File Type Handling**: Fixed MIME type to extension mapping for reliable uploads
+   - **Query Service**: Vector similarity search + semantic reranking + AI answer generation
 
-2. **UI/UX Improvements**
+2. **RAG Knowledge Frontend (RagKnowledge.tsx)**
+   - Document upload interface with metadata form
+   - Document list with status tracking (processing/completed/failed)
+   - Delete document functionality
+   - Intelligent Q&A dialog with source citation
+   - Statistics dashboard (total docs, completed, processing, failed)
+
+3. **System Rebranding**
+   - Changed system name from "智能监管咨询协作平台" to "智能金融售前辅助平台"
+   - Updated English name to "AI-Powered Financial Pre-sales Platform"
+   - Updated all page headers and navigation to reflect new branding
+
+4. **UI/UX Improvements**
    - **Display Optimization**: Added Chinese label mapping for industry types, regulatory types, budgets, timelines
    - **Regulatory Type Update**: Changed "cbrc" to "国家金融监管总局监管报送"
    - **AI Model Provider Display**: Show real company names (Google, Moonshot AI, etc.) instead of model IDs
    - **Layout Enhancement**: Integrated Shadcn Sidebar with navigation for dashboard, requirements, knowledge, admin
 
-3. **Previous Session Features (Retained)**
+5. **Previous Session Features (Retained)**
    - AI Model API Key Configuration
    - Market Intelligence Agent Optimization
    - Export Interface Improvements (JSON, Markdown, Word)

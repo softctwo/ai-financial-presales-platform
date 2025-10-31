@@ -52,13 +52,13 @@ function Navigation() {
         <div className="text-center mb-6">
           <div className="flex items-center justify-center gap-3 mb-2">
             <Zap className="w-8 h-8 text-primary" />
-            <h2 className="text-2xl font-bold">智能监管咨询协作平台</h2>
+            <h2 className="text-2xl font-bold">智能金融售前辅助平台</h2>
           </div>
           <p className="text-muted-foreground">
-            通过6个AI智能体协作，将监管报送咨询项目交付时间从2-3周缩短至1-2天
+            通过6个AI智能体协作，将金融监管报送咨询项目交付时间从2-3周缩短至1-2天
           </p>
           <Badge variant="secondary" className="mt-2">
-            Multi-Agent AI Collaboration Platform
+            AI-Powered Financial Pre-sales Platform
           </Badge>
         </div>
 

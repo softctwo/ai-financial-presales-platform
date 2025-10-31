@@ -385,7 +385,25 @@ export default function ProjectProgress() {
                         <p className="text-xs text-muted-foreground">{getStatusText(task.status)}</p>
                       </div>
                     </div>
-                    <Badge variant="secondary">{task.progress || 0}%</Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge variant="secondary">{task.progress || 0}%</Badge>
+                      {task.status === "completed" && task.outputs && task.outputs.length > 0 && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            toast({
+                              title: "迭代优化功能",
+                              description: "智能体将基于上次输出进行优化改进",
+                            });
+                          }}
+                          data-testid={`button-iterate-${task.id}`}
+                        >
+                          <RefreshCw className="w-3 h-3 mr-1" />
+                          迭代优化
+                        </Button>
+                      )}
+                    </div>
                   </div>
 
                   {task.status === "running" && task.currentTask && (

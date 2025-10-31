@@ -67,7 +67,7 @@ export default function Dashboard() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-semibold">智能协作控制台</h1>
-          <p className="text-muted-foreground">监管咨询团队多智能体协作平台</p>
+          <p className="text-muted-foreground">金融售前团队多智能体协作平台</p>
         </div>
         <Button variant="outline" className="flex items-center gap-2" data-testid="button-refresh">
           <RefreshCw className="w-4 h-4" />
