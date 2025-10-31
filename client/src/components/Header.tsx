@@ -33,16 +33,6 @@ export default function Header({ onMenuToggle, showMenuButton = false }: HeaderP
               <Menu className="w-5 h-5" />
             </Button>
           )}
-          
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
-              <Brain className="w-8 h-8 text-primary" />
-              <div>
-                <h1 className="text-lg font-semibold">智能金融售前辅助平台</h1>
-                <p className="text-xs text-muted-foreground">AI-Powered Financial Pre-sales Platform</p>
-              </div>
-            </div>
-          </div>
         </div>
 
         <div className="flex items-center gap-4">
