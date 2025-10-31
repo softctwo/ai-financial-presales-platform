@@ -16,6 +16,25 @@ An intelligent collaboration platform designed for financial pre-sales teams. It
 
 ## Recent Changes
 
+### October 31, 2025 - Agent Iteration & Document Details Features
+1. **智能体迭代优化功能**
+   - **后端API**: POST /api/tasks/:id/iterate - 重新执行单个智能体任务
+   - **runSingleAgent函数**: 复用现有智能体编排逻辑，只执行指定智能体
+   - **deleteTaskOutputs方法**: 清除旧输出记录
+   - **并发控制**: 检查任务状态（running/pending时拒绝请求），防止重复执行
+   - **前端集成**: ProjectProgress.tsx中的迭代优化按钮，带loading状态和错误处理
+   - **已知限制**: 存在小概率race condition（并发请求可能绕过状态检查），可通过数据库事务优化
+
+2. **RAG文档详情API**
+   - **API端点**: GET /api/rag/documents/:id/details
+   - **返回数据**: 文档元数据、分块列表（含向量）、统计信息（总块数、平均块长度）
+   - **错误处理**: 404处理不存在的文档，500处理服务器错误
+
+3. **UI优化**
+   - 移除Header组件中的系统名称（避免与侧边栏重复）
+   - 移除Dashboard页面顶部的重复标题
+   - 保持左侧菜单顶部的系统名称和图标
+
 ### October 31, 2025 - RAG Knowledge Base Implementation & System Rebranding
 1. **RAG (Retrieval-Augmented Generation) Knowledge Base**
    - **Database Layer**: Enabled pgvector extension for vector similarity search
