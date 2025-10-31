@@ -16,6 +16,20 @@ An intelligent collaboration platform designed for financial pre-sales teams. It
 
 ## Recent Changes
 
+### October 31, 2025 - Word Export Bugfix
+**问题**：用户点击"导出Word"按钮后，弹出框显示"not found"（404错误）
+
+**根本原因**：
+1. documentUrl生成时使用了`encodeURIComponent()`对整个路径进行URL编码，导致`/`被编码成`%2F`
+2. documentUrl包含了完整的bucket路径，但`getObjectEntityFile`方法会自动添加`PRIVATE_OBJECT_DIR`前缀，导致路径重复拼接
+
+**修复方案**：
+- routes.ts第1169行：移除URL编码，documentUrl只包含相对路径（`/objects/documents/project-x-xxx.docx`）
+- `getObjectEntityFile`自动处理PRIVATE_OBJECT_DIR前缀拼接
+- 更新数据库中现有的错误URL格式
+
+**测试结果**：curl测试成功返回200 OK，文件下载正常
+
 ### October 31, 2025 - Agent Iteration & Document Details Features
 1. **智能体迭代优化功能**
    - **后端API**: POST /api/tasks/:id/iterate - 重新执行单个智能体任务
