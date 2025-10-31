@@ -1161,8 +1161,9 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
           // 设置ACL为public（允许下载）
           await objectStorageService.setObjectPermission(objectPath, ObjectPermission.READ);
           
-          // 生成下载URL - 不需要URL编码整个路径，因为parseObjectPath会处理
-          const documentUrl = objectPath.startsWith('/objects') ? objectPath : `/objects${objectPath}`;
+          // 生成下载URL - 只包含相对于PRIVATE_OBJECT_DIR的路径
+          // getObjectEntityFile会自动在路径前添加PRIVATE_OBJECT_DIR
+          const documentUrl = `/objects/documents/${fileName}`;
           
           // 更新项目的documentUrl字段
           await storage.updateProject(projectId, { documentUrl });
