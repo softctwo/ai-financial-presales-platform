@@ -38,9 +38,7 @@ export default function ProjectProgress() {
   // 智能体迭代优化mutation
   const iterateTaskMutation = useMutation({
     mutationFn: async (taskId: number) => {
-      return await apiRequest(`/api/tasks/${taskId}/iterate`, {
-        method: "POST"
-      });
+      return await apiRequest("POST", `/api/tasks/${taskId}/iterate`);
     },
     onSuccess: () => {
       toast({
@@ -152,7 +150,7 @@ export default function ProjectProgress() {
   const exportDocuments = (format: "json" | "markdown") => {
     if (!data) return;
 
-    const { project, requirement, tasks } = data;
+    const { project, requirement, tasks } = data as any;
 
     if (format === "json") {
       // 导出为JSON
@@ -254,7 +252,7 @@ export default function ProjectProgress() {
     );
   }
 
-  if (!data?.project) {
+  if (!(data as any)?.project) {
     return (
       <div className="max-w-6xl mx-auto p-6">
         <Card>
@@ -268,7 +266,7 @@ export default function ProjectProgress() {
     );
   }
 
-  const { project, requirement, tasks } = data;
+  const { project, requirement, tasks } = data as any;
 
   const getStatusIcon = (status: string) => {
     switch (status) {
