@@ -208,6 +208,7 @@ export const aiModels = pgTable("ai_models", {
   modelName: text("model_name").notNull(),
   displayName: text("display_name").notNull(),
   apiEndpoint: text("api_endpoint").notNull(),
+  apiKey: text("api_key"), // API密钥，可选（某些模型可能不需要）
   isActive: boolean("is_active").default(true).notNull(),
   isDefault: boolean("is_default").default(false).notNull(),
   maxTokens: integer("max_tokens").default(8000),

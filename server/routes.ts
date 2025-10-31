@@ -389,6 +389,7 @@ async function runAgentWorkflow(projectId: number, requirement: any, project: an
         intelligenceResult = await marketIntelligence.analyze({
           industry: project.industry,
           regulatoryType: project.regulatoryType,
+          requirementDescription: requirement.description, // 传入需求描述进行精准市场调研
           competitorAnalysis: true
         }, async (progress, message) => {
           await storage.updateAgentTaskStatus(marketIntelligenceTask.id, "running", progress, message);

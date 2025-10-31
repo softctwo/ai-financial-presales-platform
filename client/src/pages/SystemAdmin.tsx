@@ -19,6 +19,7 @@ interface AIModel {
   displayName: string;
   apiEndpoint: string;
   modelName: string;
+  apiKey?: string | null;
   isActive: boolean;
   isDefault: boolean;
   maxTokens?: number | null;
@@ -75,6 +76,7 @@ export default function SystemAdmin() {
     displayName: "",
     apiEndpoint: "",
     modelName: "",
+    apiKey: "",
     maxTokens: 8000,
     temperature: 0.7,
     isActive: true
@@ -115,6 +117,7 @@ export default function SystemAdmin() {
         displayName: "",
         apiEndpoint: "",
         modelName: "",
+        apiKey: "",
         maxTokens: 8000,
         temperature: 0.7,
         isActive: true
@@ -371,6 +374,18 @@ export default function SystemAdmin() {
                         onChange={(e) => setNewModel({ ...newModel, modelName: e.target.value })}
                       />
                     </div>
+                    <div className="grid gap-2">
+                      <Label htmlFor="apiKey">API Key（可选）</Label>
+                      <Input
+                        id="apiKey"
+                        data-testid="input-api-key"
+                        type="password"
+                        placeholder="sk-..."
+                        value={newModel.apiKey}
+                        onChange={(e) => setNewModel({ ...newModel, apiKey: e.target.value })}
+                      />
+                      <p className="text-xs text-muted-foreground">如果留空，系统将使用环境变量中的API Key</p>
+                    </div>
                     <div className="grid grid-cols-2 gap-4">
                       <div className="grid gap-2">
                         <Label htmlFor="maxTokens">最大Token数</Label>
@@ -490,6 +505,16 @@ export default function SystemAdmin() {
                         <div>
                           <span className="text-muted-foreground">模型名称：</span>
                           <p className="font-mono text-xs mt-1">{model.modelName}</p>
+                        </div>
+                        <div>
+                          <span className="text-muted-foreground">API Key：</span>
+                          <p className="mt-1">
+                            {model.apiKey ? (
+                              <Badge variant="outline" className="font-normal">已配置</Badge>
+                            ) : (
+                              <span className="text-muted-foreground text-xs">使用环境变量</span>
+                            )}
+                          </p>
                         </div>
                         <div>
                           <span className="text-muted-foreground">最大Token：</span>

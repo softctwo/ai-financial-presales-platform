@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { 
   Brain, 
   CheckCircle, 
@@ -16,16 +17,64 @@ import {
   Download
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useState } from "react";
 
 export default function ProjectProgress() {
   const { id } = useParams();
   const [, setLocation] = useLocation();
   const { toast } = useToast();
+  const [viewDetailDialog, setViewDetailDialog] = useState<{ open: boolean; content: any; format: "json" | "markdown" | null }>({
+    open: false,
+    content: null,
+    format: null
+  });
   
   const { data, isLoading, refetch } = useQuery({
     queryKey: [`/api/projects/${id}`],
     refetchInterval: 3000, // 每3秒刷新一次
   });
+
+  // 将JSON对象转换为Markdown格式的辅助函数
+  const convertJsonToMarkdown = (obj: any, level: number = 0): string => {
+    if (!obj) return "";
+    
+    let markdown = "";
+    const indent = "  ".repeat(level);
+    
+    if (Array.isArray(obj)) {
+      obj.forEach((item, index) => {
+        if (typeof item === "object" && item !== null) {
+          markdown += `${indent}- **项目 ${index + 1}**:\n`;
+          markdown += convertJsonToMarkdown(item, level + 1);
+        } else {
+          markdown += `${indent}- ${item}\n`;
+        }
+      });
+    } else if (typeof obj === "object" && obj !== null) {
+      Object.entries(obj).forEach(([key, value]) => {
+        const friendlyKey = key
+          .replace(/([A-Z])/g, ' $1')
+          .replace(/^./, (str) => str.toUpperCase())
+          .trim();
+        
+        if (Array.isArray(value)) {
+          if (value.length > 0) {
+            markdown += `${indent}**${friendlyKey}**:\n`;
+            markdown += convertJsonToMarkdown(value, level + 1);
+          }
+        } else if (typeof value === "object" && value !== null) {
+          markdown += `${indent}**${friendlyKey}**:\n`;
+          markdown += convertJsonToMarkdown(value, level + 1);
+        } else {
+          markdown += `${indent}**${friendlyKey}**: ${value}\n`;
+        }
+      });
+    } else {
+      markdown += `${indent}${obj}\n`;
+    }
+    
+    return markdown;
+  };
 
   // 导出文档功能
   const exportDocuments = (format: "json" | "markdown") => {
@@ -97,7 +146,10 @@ export default function ProjectProgress() {
             if (output.summary) {
               markdown += `${output.summary}\n\n`;
             }
-            markdown += `\`\`\`json\n${JSON.stringify(output.content, null, 2)}\n\`\`\`\n\n`;
+            // 将JSON内容转换为可读的Markdown格式
+            if (output.content) {
+              markdown += convertJsonToMarkdown(output.content) + "\n";
+            }
           });
         }
       });
@@ -198,16 +250,6 @@ export default function ProjectProgress() {
             <RefreshCw className="w-4 h-4" />
           </Button>
           <div className="flex items-center gap-2">
-            {project.documentUrl && (
-              <Button 
-                variant="default" 
-                onClick={() => window.open(project.documentUrl, '_blank')} 
-                data-testid="button-download-word"
-              >
-                <FileText className="w-4 h-4 mr-2" />
-                下载Word文档
-              </Button>
-            )}
             <Button variant="outline" onClick={() => exportDocuments("json")} data-testid="button-export-json">
               <Download className="w-4 h-4 mr-2" />
               导出JSON
@@ -216,6 +258,26 @@ export default function ProjectProgress() {
               <Download className="w-4 h-4 mr-2" />
               导出Markdown
             </Button>
+            {project.documentUrl ? (
+              <Button 
+                variant="outline" 
+                onClick={() => window.open(project.documentUrl, '_blank')} 
+                data-testid="button-export-word"
+              >
+                <Download className="w-4 h-4 mr-2" />
+                导出Word
+              </Button>
+            ) : (
+              <Button 
+                variant="outline" 
+                disabled
+                data-testid="button-export-word-disabled"
+                title="Word文档生成中，请等待所有智能体完成"
+              >
+                <Download className="w-4 h-4 mr-2" />
+                导出Word
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -299,12 +361,24 @@ export default function ProjectProgress() {
                           {output.summary && (
                             <p className="text-sm text-muted-foreground">{output.summary}</p>
                           )}
-                          <details className="mt-2">
-                            <summary className="text-xs text-primary cursor-pointer">查看详细内容</summary>
-                            <pre className="text-xs mt-2 overflow-auto max-h-48 p-2 bg-background rounded">
-                              {JSON.stringify(output.content, null, 2)}
-                            </pre>
-                          </details>
+                          <div className="mt-2 flex gap-2">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setViewDetailDialog({ open: true, content: output.content, format: "json" })}
+                              data-testid={`button-view-json-${output.id}`}
+                            >
+                              查看JSON详情
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setViewDetailDialog({ open: true, content: output.content, format: "markdown" })}
+                              data-testid={`button-view-markdown-${output.id}`}
+                            >
+                              查看Markdown详情
+                            </Button>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -320,6 +394,39 @@ export default function ProjectProgress() {
           )}
         </CardContent>
       </Card>
+
+      {/* 查看详情Dialog */}
+      <Dialog open={viewDetailDialog.open} onOpenChange={(open) => setViewDetailDialog({ ...viewDetailDialog, open })}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              {viewDetailDialog.format === "json" ? "JSON详情" : "Markdown详情"}
+            </DialogTitle>
+            <DialogDescription>
+              {viewDetailDialog.format === "json" 
+                ? "以JSON格式查看智能体输出的完整内容" 
+                : "以Markdown格式查看智能体输出的格式化内容"}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-4">
+            {viewDetailDialog.format === "json" ? (
+              <pre className="text-xs overflow-auto p-4 bg-muted rounded-md">
+                {JSON.stringify(viewDetailDialog.content, null, 2)}
+              </pre>
+            ) : (
+              <div className="prose prose-sm dark:prose-invert max-w-none">
+                <div className="whitespace-pre-wrap text-sm" 
+                  dangerouslySetInnerHTML={{ 
+                    __html: convertJsonToMarkdown(viewDetailDialog.content)
+                      .replace(/\n/g, '<br/>')
+                      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                  }} 
+                />
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

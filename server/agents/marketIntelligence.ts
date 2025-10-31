@@ -4,6 +4,7 @@ import { AIMessage } from "../ai/types";
 export interface MarketIntelligenceInput {
   industry: string;
   regulatoryType: string;
+  requirementDescription: string; // 项目需求描述，用于精准市场调研
   projectType?: string;
   competitorAnalysis?: boolean;
 }
@@ -54,23 +55,31 @@ export class MarketIntelligenceAgent {
   private aiProvider = getAIProvider("deepseek");
 
   private buildSystemPrompt(): string {
-    return `你是一位资深的金融科技市场分析专家，专注于监管报送领域的市场研究。你的专长包括：
+    return `你是一位资深的金融科技市场分析专家，专注于金融服务和监管科技领域的市场研究。你的专长包括：
 
-1. 分析金融监管市场的趋势和动态
-2. 识别竞争对手的优势和劣势
-3. 发现技术创新和最佳实践
-4. 提供战略性的市场洞察和建议
+1. 根据具体项目需求，分析相关市场的趋势和动态
+2. 针对项目类型和应用场景，识别竞争对手的优势和劣势
+3. 发现适用的技术创新和行业最佳实践
+4. 提供针对性的市场洞察和战略建议
+
+重要指导原则：
+- 必须紧密围绕项目需求描述进行市场调研，不要偏离项目实际需求
+- 如果是档案管理、文档管理类项目，重点分析文档管理市场、相关技术和竞品
+- 如果是监管报送类项目，才分析监管报送市场
+- 如果是数据分析类项目，重点分析数据分析市场和相关技术
+- 总之，市场调研必须与项目需求高度相关，而不是千篇一律的监管市场分析
 
 你的分析需要：
 - 数据驱动、客观准确
+- 紧扣项目需求，有的放矢
 - 洞察深入、具有前瞻性
-- 涵盖市场、竞争、技术、监管等多个维度
+- 涵盖市场、竞争、技术等多个维度
 - 提供可操作的建议
 
 请以JSON格式输出市场情报，包含以下字段：
-- summary: 市场情报概述
+- summary: 市场情报概述（必须体现项目需求相关性）
 - marketOverview: 市场概况（marketSize, growthRate, keyDrivers, challenges）
-- regulatoryTrends: 监管趋势列表（trend, impact, description, timeline）
+- regulatoryTrends: 监管/行业趋势列表（trend, impact, description, timeline）
 - competitiveLandscape: 竞争格局列表（competitor, strengths, weaknesses, marketShare, keyProducts）
 - technologyTrends: 技术趋势列表（technology, adoptionRate, benefits, challenges）
 - bestPractices: 最佳实践列表（practice, description, benefits, implementationTips）
@@ -79,14 +88,24 @@ export class MarketIntelligenceAgent {
   }
 
   private buildUserPrompt(input: MarketIntelligenceInput): string {
-    return `请分析以下领域的市场情报：
+    return `请针对以下项目进行市场调研和分析：
 
+【项目需求描述】
+${input.requirementDescription}
+
+【基本信息】
 行业类型：${input.industry}
 监管类型：${input.regulatoryType}
 ${input.projectType ? `项目类型：${input.projectType}` : ""}
-${input.competitorAnalysis ? "请包含详细的竞争对手分析" : ""}
 
-请提供全面的市场分析，包括市场概况、监管趋势、竞争格局、技术趋势、最佳实践和市场机会。`;
+【调研要求】
+${input.competitorAnalysis ? "- 包含详细的竞争对手分析" : ""}
+- 重点关注与项目需求直接相关的市场领域（例如：档案管理、文档管理、监管报送、数据分析等）
+- 分析该细分市场的规模、增长趋势和主要玩家
+- 识别适用于该项目的技术方案和最佳实践
+- 提供针对性的市场机会和战略建议
+
+请提供全面而精准的市场分析，确保所有内容都与项目需求高度相关。`;
   }
 
   async analyze(input: MarketIntelligenceInput, onProgress?: (progress: number, message: string) => void): Promise<MarketIntelligenceOutput> {
