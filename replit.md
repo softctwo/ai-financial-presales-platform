@@ -16,6 +16,24 @@ An intelligent collaboration platform designed for financial pre-sales teams. It
 
 ## Recent Changes
 
+### October 31, 2025 - Iteration Button Bugfix
+**问题**：用户点击"迭代优化"按钮失败，按钮无响应
+
+**根本原因**：
+1. **API调用参数错误**：ProjectProgress.tsx第41-43行，`apiRequest`参数顺序错误
+   - 错误写法：`apiRequest(url, {method: "POST"})`
+   - apiRequest签名：`apiRequest(method: string, url: string, data?: unknown)`
+2. **TypeScript类型错误**：多处使用`data`对象时缺少类型断言，导致17个LSP错误
+
+**修复方案**：
+- 修正API调用：`apiRequest("POST", `/api/tasks/${taskId}/iterate`)`（第44行）
+- 添加类型断言：在3处使用data的地方添加`as any`类型断言（第156、258、272行）
+
+**测试结果**：
+- LSP错误：17个 → 0个
+- API测试：返回200 OK，`{"success":true,"message":"智能体迭代任务已启动"}`
+- 数据库验证：任务状态成功从`completed`变为`running`
+
 ### October 31, 2025 - Word Export Bugfix
 **问题**：用户点击"导出Word"按钮后，弹出框显示"not found"（404错误）
 
