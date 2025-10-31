@@ -63,18 +63,6 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6 p-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">智能协作控制台</h1>
-          <p className="text-muted-foreground">金融售前团队多智能体协作平台</p>
-        </div>
-        <Button variant="outline" className="flex items-center gap-2" data-testid="button-refresh">
-          <RefreshCw className="w-4 h-4" />
-          刷新数据
-        </Button>
-      </div>
-
       {/* Key Metrics */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>
