@@ -13,6 +13,10 @@ import {
   type InsertKnowledgeDocument,
   type KnowledgeChunk,
   type InsertKnowledgeChunk,
+  type RagQuery,
+  type InsertRagQuery,
+  type RagFeedback,
+  type InsertRagFeedback,
   type User,
   type InsertUser,
   type Role,
@@ -32,6 +36,8 @@ import {
   knowledgeBase,
   knowledgeDocuments,
   knowledgeChunks,
+  ragQueries,
+  ragFeedback,
   users,
   roles,
   permissions,
@@ -41,7 +47,7 @@ import {
   auditLogs
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc, and, sql } from "drizzle-orm";
 
 export interface IStorage {
   // Projects
@@ -79,6 +85,16 @@ export interface IStorage {
   // Knowledge Chunks (RAG)
   createKnowledgeChunk(data: InsertKnowledgeChunk): Promise<KnowledgeChunk>;
   getKnowledgeChunksByDocumentId(documentId: number): Promise<KnowledgeChunk[]>;
+  searchKnowledgeChunks(queryEmbedding: number[], topK: number, similarityThreshold: number): Promise<Array<KnowledgeChunk & { similarity: number }>>;
+
+  // RAG Queries
+  createRagQuery(data: InsertRagQuery): Promise<RagQuery>;
+  getRagQuery(id: number): Promise<RagQuery | undefined>;
+  getAllRagQueries(limit?: number): Promise<RagQuery[]>;
+
+  // RAG Feedback
+  createRagFeedback(data: InsertRagFeedback): Promise<RagFeedback>;
+  getRagFeedbackByQueryId(queryId: number): Promise<RagFeedback[]>;
 
   // AI Models
   createAiModel(model: InsertAiModel): Promise<AiModel>;
@@ -150,7 +166,7 @@ export class DbStorage implements IStorage {
 
   // Requirements
   async createRequirement(requirement: InsertRequirement): Promise<Requirement> {
-    const [created] = await db.insert(requirements).values(requirement).returning();
+    const [created] = await db.insert(requirements).values([requirement]).returning();
     return created;
   }
 
@@ -163,7 +179,7 @@ export class DbStorage implements IStorage {
 
   // Agent Tasks
   async createAgentTask(task: InsertAgentTask): Promise<AgentTask> {
-    const [created] = await db.insert(agentTasks).values(task).returning();
+    const [created] = await db.insert(agentTasks).values([task]).returning();
     return created;
   }
 
@@ -218,7 +234,7 @@ export class DbStorage implements IStorage {
 
   // Knowledge Base
   async createKnowledgeBase(kb: InsertKnowledgeBase): Promise<KnowledgeBase> {
-    const [created] = await db.insert(knowledgeBase).values(kb).returning();
+    const [created] = await db.insert(knowledgeBase).values([kb]).returning();
     return created;
   }
 
@@ -228,7 +244,7 @@ export class DbStorage implements IStorage {
 
   // Knowledge Documents (RAG)
   async createKnowledgeDocument(data: InsertKnowledgeDocument): Promise<KnowledgeDocument> {
-    const [created] = await db.insert(knowledgeDocuments).values(data).returning();
+    const [created] = await db.insert(knowledgeDocuments).values([data]).returning();
     return created;
   }
 
@@ -257,6 +273,61 @@ export class DbStorage implements IStorage {
       .from(knowledgeChunks)
       .where(eq(knowledgeChunks.documentId, documentId))
       .orderBy(knowledgeChunks.chunkIndex);
+  }
+
+  async searchKnowledgeChunks(
+    queryEmbedding: number[], 
+    topK: number, 
+    similarityThreshold: number
+  ): Promise<Array<KnowledgeChunk & { similarity: number }>> {
+    const embeddingStr = `[${queryEmbedding.join(',')}]`;
+    
+    const results = await db.execute(sql`
+      SELECT 
+        kc.*,
+        1 - (kc.embedding <=> ${embeddingStr}::vector) as similarity
+      FROM knowledge_chunks kc
+      WHERE kc.embedding IS NOT NULL
+        AND 1 - (kc.embedding <=> ${embeddingStr}::vector) >= ${similarityThreshold}
+      ORDER BY kc.embedding <=> ${embeddingStr}::vector
+      LIMIT ${topK}
+    `);
+
+    return results.rows as Array<KnowledgeChunk & { similarity: number }>;
+  }
+
+  // RAG Queries
+  async createRagQuery(data: InsertRagQuery): Promise<RagQuery> {
+    const [created] = await db.insert(ragQueries).values([data]).returning();
+    return created;
+  }
+
+  async getRagQuery(id: number): Promise<RagQuery | undefined> {
+    const [query] = await db.select()
+      .from(ragQueries)
+      .where(eq(ragQueries.id, id))
+      .limit(1);
+    return query;
+  }
+
+  async getAllRagQueries(limit: number = 100): Promise<RagQuery[]> {
+    return db.select()
+      .from(ragQueries)
+      .orderBy(desc(ragQueries.createdAt))
+      .limit(limit);
+  }
+
+  // RAG Feedback
+  async createRagFeedback(data: InsertRagFeedback): Promise<RagFeedback> {
+    const [created] = await db.insert(ragFeedback).values([data]).returning();
+    return created;
+  }
+
+  async getRagFeedbackByQueryId(queryId: number): Promise<RagFeedback[]> {
+    return db.select()
+      .from(ragFeedback)
+      .where(eq(ragFeedback.queryId, queryId))
+      .orderBy(desc(ragFeedback.createdAt));
   }
 
   // AI Models

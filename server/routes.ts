@@ -334,6 +334,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // RAG知识库文档管理路由
   const documentProcessor = new DocumentProcessor();
   const embeddingService = new EmbeddingService();
+  const { RagQueryService } = await import('./services/ragQueryService');
+  const ragQueryService = new RagQueryService();
 
   // 上传并处理RAG文档
   app.post("/api/rag/documents/upload", async (req, res) => {
@@ -454,6 +456,88 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("删除文档失败:", error);
       res.status(500).json({ 
         error: error instanceof Error ? error.message : "删除文档失败" 
+      });
+    }
+  });
+
+  // RAG查询API
+  app.post("/api/rag/query", async (req, res) => {
+    try {
+      const { queryText, topK, similarityThreshold, rerank, userId, sessionId } = req.body;
+
+      if (!queryText) {
+        return res.status(400).json({ error: "缺少查询文本" });
+      }
+
+      const result = await ragQueryService.query(storage, queryText, {
+        topK: topK || 5,
+        similarityThreshold: similarityThreshold || 0.3,
+        rerank: rerank !== false, // 默认开启重排序
+        userId,
+        sessionId
+      });
+
+      res.json({ success: true, result });
+    } catch (error) {
+      console.error("RAG查询失败:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "查询失败" 
+      });
+    }
+  });
+
+  // 获取查询历史
+  app.get("/api/rag/queries", async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 50;
+      const queries = await storage.getAllRagQueries(limit);
+      res.json({ success: true, queries });
+    } catch (error) {
+      console.error("获取查询历史失败:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "获取查询历史失败" 
+      });
+    }
+  });
+
+  // 提交查询反馈
+  app.post("/api/rag/feedback", async (req, res) => {
+    try {
+      const { queryId, feedbackType, rating, comment, correctedAnswer, relevantChunkIds, userId } = req.body;
+
+      if (!queryId || !feedbackType) {
+        return res.status(400).json({ error: "缺少必需字段" });
+      }
+
+      const feedback = await storage.createRagFeedback({
+        queryId,
+        feedbackType,
+        rating,
+        comment,
+        correctedAnswer,
+        relevantChunkIds: relevantChunkIds || [],
+        userId
+      });
+
+      res.json({ success: true, feedback });
+    } catch (error) {
+      console.error("提交反馈失败:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "提交反馈失败" 
+      });
+    }
+  });
+
+  // 获取查询的反馈
+  app.get("/api/rag/queries/:id/feedback", async (req, res) => {
+    try {
+      const queryId = parseInt(req.params.id);
+      const feedback = await storage.getRagFeedbackByQueryId(queryId);
+      res.json({ success: true, feedback });
+    } catch (error) {
+      console.error("获取反馈失败:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "获取反馈失败" 
       });
     }
   });

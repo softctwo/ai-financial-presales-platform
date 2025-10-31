@@ -13,6 +13,7 @@ import AgentCardExample from "@/components/examples/AgentCard";
 import ClientRequirementForm from "@/components/ClientRequirementForm";
 import ProjectTimelineExample from "@/components/examples/ProjectTimeline";
 import KnowledgeBase from "@/pages/KnowledgeBase";
+import RagKnowledge from "@/pages/RagKnowledge";
 import CostEstimatorExample from "@/components/examples/CostEstimator";
 import ProjectProgress from "@/pages/ProjectProgress";
 import SystemAdmin from "@/pages/SystemAdmin";
@@ -112,7 +113,8 @@ function Router() {
       <Route path="/requirements" component={ClientRequirementForm} />
       <Route path="/project/:id" component={ProjectProgress} />
       <Route path="/timeline" component={ProjectTimelineExample} />
-      <Route path="/knowledge" component={KnowledgeBase} />
+      <Route path="/knowledge" component={RagKnowledge} />
+      <Route path="/knowledge/old" component={KnowledgeBase} />
       <Route path="/cost" component={CostEstimatorExample} />
       <Route path="/admin" component={SystemAdmin} />
       <Route component={Navigation} />
