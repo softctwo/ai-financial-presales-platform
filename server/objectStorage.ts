@@ -231,6 +231,20 @@ export class ObjectStorageService {
     
     await setObjectAclPolicy(file, policy);
   }
+
+  async downloadObjectAsBuffer(fileUrl: string): Promise<Buffer> {
+    const { bucketName, objectName } = parseObjectPath(fileUrl);
+    const bucket = objectStorageClient.bucket(bucketName);
+    const file = bucket.file(objectName);
+
+    const [exists] = await file.exists();
+    if (!exists) {
+      throw new ObjectNotFoundError();
+    }
+
+    const [buffer] = await file.download();
+    return buffer;
+  }
 }
 
 function parseObjectPath(path: string): {

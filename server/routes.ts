@@ -15,6 +15,8 @@ import { WebSocketServer } from "ws";
 import { generateWordDocument } from "./utils/documentGenerator";
 import { Packer } from "docx";
 import adminRoutes from "./admin-routes";
+import { DocumentProcessor } from "./services/documentProcessor";
+import { EmbeddingService } from "./services/embeddingService";
 
 // WebSocket 连接管理
 const wsClients = new Map<number, Set<any>>();
@@ -328,6 +330,133 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // 系统管理路由
   app.use("/api/admin", adminRoutes);
+
+  // RAG知识库文档管理路由
+  const documentProcessor = new DocumentProcessor();
+  const embeddingService = new EmbeddingService();
+
+  // 上传并处理RAG文档
+  app.post("/api/rag/documents/upload", async (req, res) => {
+    if (!objectStorageEnabled) {
+      return res.status(503).json({ error: "对象存储服务未配置" });
+    }
+
+    try {
+      const { title, category, description, tags, fileUrl, filename, fileType, fileSize } = req.body;
+
+      if (!title || !category || !fileUrl || !filename || !fileType || !fileSize) {
+        return res.status(400).json({ error: "缺少必需字段" });
+      }
+
+      // 从filename提取文件扩展名，而不是使用MIME类型
+      const fileExtension = filename.split('.').pop()?.toLowerCase() || '';
+      
+      // 验证文件类型
+      const supportedTypes = ['pdf', 'docx', 'doc', 'txt'];
+      if (!supportedTypes.includes(fileExtension)) {
+        return res.status(400).json({ 
+          error: `不支持的文件类型: ${fileExtension}。支持的类型: ${supportedTypes.join(', ')}` 
+        });
+      }
+
+      // 创建文档记录
+      const document = await storage.createKnowledgeDocument({
+        title,
+        filename,
+        fileUrl,
+        fileType: fileExtension, // 使用扩展名而不是MIME类型
+        fileSize,
+        category,
+        description,
+        tags: tags || [],
+        uploadedBy: "system",
+        status: "processing",
+      });
+
+      // 后台异步处理文档（使用扩展名）
+      processDocumentAsync(document.id, fileUrl, fileExtension).catch(error => {
+        console.error(`文档处理失败 (ID: ${document.id}):`, error);
+      });
+
+      res.json({ success: true, document });
+    } catch (error) {
+      console.error("上传文档失败:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "上传文档失败" 
+      });
+    }
+  });
+
+  // 后台异步处理文档
+  async function processDocumentAsync(documentId: number, fileUrl: string, fileType: string) {
+    try {
+      // 从对象存储下载文件
+      const objectStorageService = new ObjectStorageService();
+      const fileBuffer = await objectStorageService.downloadObjectAsBuffer(fileUrl);
+
+      // 提取并分块文本
+      const processed = await documentProcessor.processDocument(fileBuffer, fileType);
+
+      // 生成embeddings并存储
+      for (const chunk of processed.chunks) {
+        try {
+          const embeddingResult = await embeddingService.generateEmbedding(chunk.chunkText);
+          
+          await storage.createKnowledgeChunk({
+            documentId,
+            chunkIndex: chunk.chunkIndex,
+            chunkText: chunk.chunkText,
+            embedding: embeddingResult.embedding,
+            metadata: chunk.metadata,
+            tokenCount: embeddingResult.tokenCount,
+          });
+        } catch (embedError) {
+          console.error(`生成chunk ${chunk.chunkIndex} embedding失败:`, embedError);
+        }
+      }
+
+      // 更新文档状态为已完成
+      await storage.updateKnowledgeDocument(documentId, {
+        status: "completed",
+        chunkCount: processed.chunks.length,
+      });
+
+      console.log(`文档处理完成 (ID: ${documentId}), 共${processed.chunks.length}个块`);
+    } catch (error) {
+      console.error(`处理文档失败 (ID: ${documentId}):`, error);
+      await storage.updateKnowledgeDocument(documentId, {
+        status: "failed",
+        processingError: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  // 获取RAG文档列表
+  app.get("/api/rag/documents", async (req, res) => {
+    try {
+      const documents = await storage.getAllKnowledgeDocuments();
+      res.json({ success: true, documents });
+    } catch (error) {
+      console.error("获取文档列表失败:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "获取文档列表失败" 
+      });
+    }
+  });
+
+  // 删除RAG文档
+  app.delete("/api/rag/documents/:id", async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      await storage.deleteKnowledgeDocument(documentId);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("删除文档失败:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "删除文档失败" 
+      });
+    }
+  });
 
   const httpServer = createServer(app);
 

@@ -9,6 +9,10 @@ import {
   type InsertTaskOutput,
   type KnowledgeBase,
   type InsertKnowledgeBase,
+  type KnowledgeDocument,
+  type InsertKnowledgeDocument,
+  type KnowledgeChunk,
+  type InsertKnowledgeChunk,
   type User,
   type InsertUser,
   type Role,
@@ -26,6 +30,8 @@ import {
   agentTasks,
   taskOutputs,
   knowledgeBase,
+  knowledgeDocuments,
+  knowledgeChunks,
   users,
   roles,
   permissions,
@@ -63,6 +69,16 @@ export interface IStorage {
   // Knowledge Base
   createKnowledgeBase(kb: InsertKnowledgeBase): Promise<KnowledgeBase>;
   getAllKnowledgeBase(): Promise<KnowledgeBase[]>;
+
+  // Knowledge Documents (RAG)
+  createKnowledgeDocument(data: InsertKnowledgeDocument): Promise<KnowledgeDocument>;
+  updateKnowledgeDocument(id: number, data: Partial<KnowledgeDocument>): Promise<void>;
+  getAllKnowledgeDocuments(): Promise<KnowledgeDocument[]>;
+  deleteKnowledgeDocument(id: number): Promise<void>;
+
+  // Knowledge Chunks (RAG)
+  createKnowledgeChunk(data: InsertKnowledgeChunk): Promise<KnowledgeChunk>;
+  getKnowledgeChunksByDocumentId(documentId: number): Promise<KnowledgeChunk[]>;
 
   // AI Models
   createAiModel(model: InsertAiModel): Promise<AiModel>;
@@ -134,7 +150,7 @@ export class DbStorage implements IStorage {
 
   // Requirements
   async createRequirement(requirement: InsertRequirement): Promise<Requirement> {
-    const [created] = await db.insert(requirements).values([requirement]).returning();
+    const [created] = await db.insert(requirements).values(requirement).returning();
     return created;
   }
 
@@ -147,7 +163,7 @@ export class DbStorage implements IStorage {
 
   // Agent Tasks
   async createAgentTask(task: InsertAgentTask): Promise<AgentTask> {
-    const [created] = await db.insert(agentTasks).values([task]).returning();
+    const [created] = await db.insert(agentTasks).values(task).returning();
     return created;
   }
 
@@ -202,12 +218,45 @@ export class DbStorage implements IStorage {
 
   // Knowledge Base
   async createKnowledgeBase(kb: InsertKnowledgeBase): Promise<KnowledgeBase> {
-    const [created] = await db.insert(knowledgeBase).values([kb]).returning();
+    const [created] = await db.insert(knowledgeBase).values(kb).returning();
     return created;
   }
 
   async getAllKnowledgeBase(): Promise<KnowledgeBase[]> {
     return db.select().from(knowledgeBase).orderBy(desc(knowledgeBase.createdAt));
+  }
+
+  // Knowledge Documents (RAG)
+  async createKnowledgeDocument(data: InsertKnowledgeDocument): Promise<KnowledgeDocument> {
+    const [created] = await db.insert(knowledgeDocuments).values(data).returning();
+    return created;
+  }
+
+  async updateKnowledgeDocument(id: number, data: Partial<KnowledgeDocument>): Promise<void> {
+    await db.update(knowledgeDocuments)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(knowledgeDocuments.id, id));
+  }
+
+  async getAllKnowledgeDocuments(): Promise<KnowledgeDocument[]> {
+    return db.select().from(knowledgeDocuments).orderBy(desc(knowledgeDocuments.createdAt));
+  }
+
+  async deleteKnowledgeDocument(id: number): Promise<void> {
+    await db.delete(knowledgeDocuments).where(eq(knowledgeDocuments.id, id));
+  }
+
+  // Knowledge Chunks (RAG)
+  async createKnowledgeChunk(data: InsertKnowledgeChunk): Promise<KnowledgeChunk> {
+    const [created] = await db.insert(knowledgeChunks).values(data).returning();
+    return created;
+  }
+
+  async getKnowledgeChunksByDocumentId(documentId: number): Promise<KnowledgeChunk[]> {
+    return db.select()
+      .from(knowledgeChunks)
+      .where(eq(knowledgeChunks.documentId, documentId))
+      .orderBy(knowledgeChunks.chunkIndex);
   }
 
   // AI Models

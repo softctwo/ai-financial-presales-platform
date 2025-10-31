@@ -16,30 +16,35 @@ An intelligent collaboration platform designed for financial regulatory consulti
 
 ## Recent Changes
 
-### October 31, 2025 - Enhanced AI Model Management & Export Features
-1. **AI Model API Key Configuration**
-   - Added optional `apiKey` field to AI model configuration (schema + database)
-   - Implemented secure display with masking (shows ***...末4位)
-   - Updated SystemAdmin UI with password-type input field
-   - Displays "已配置" or "使用环境变量" status in model cards
+### October 31, 2025 - RAG Knowledge Base Implementation & UI Enhancements
+1. **RAG (Retrieval-Augmented Generation) Knowledge Base**
+   - **Database Layer**: Enabled pgvector extension for vector similarity search
+   - **Schema**: Added 4 new tables (knowledge_documents, knowledge_chunks, rag_queries, rag_feedback)
+   - **Document Processing**: 
+     - Created DocumentProcessor service supporting PDF, Word, TXT files
+     - Text chunking with overlap (default 1000 chars, 200 overlap)
+     - Chinese-aware token counting and sentence splitting
+   - **Embedding Service**: 
+     - Integration with DeepSeek embedding API (1536-dim vectors)
+     - Batch processing with rate limiting
+   - **API Endpoints**:
+     - POST /api/rag/documents/upload - Upload and process documents asynchronously
+     - GET /api/rag/documents - List all knowledge documents
+     - DELETE /api/rag/documents/:id - Delete document and chunks
+   - **Storage Layer**: Added 6 methods for document/chunk CRUD operations
+   - **File Type Handling**: Fixed MIME type to extension mapping for reliable uploads
 
-2. **Market Intelligence Agent Optimization**
-   - Enhanced prompt to analyze markets based on specific project requirements
-   - Added `requirementDescription` parameter to agent interface
-   - Updated system prompt to emphasize requirement-driven research
-   - Modified routes to pass `requirement.description` to agent
+2. **UI/UX Improvements**
+   - **Display Optimization**: Added Chinese label mapping for industry types, regulatory types, budgets, timelines
+   - **Regulatory Type Update**: Changed "cbrc" to "国家金融监管总局监管报送"
+   - **AI Model Provider Display**: Show real company names (Google, Moonshot AI, etc.) instead of model IDs
+   - **Layout Enhancement**: Integrated Shadcn Sidebar with navigation for dashboard, requirements, knowledge, admin
 
-3. **Export Interface Improvements**
-   - Unified export button group (JSON, Markdown, Word side-by-side)
-   - Created `convertJsonToMarkdown` helper function
-   - Fixed Markdown export to show human-readable formatted text instead of JSON code blocks
-   - Moved Word export button to main export group
-
-4. **Agent Output Viewing Enhancements**
-   - Replaced `<details>` tags with interactive buttons
-   - Added dual viewing modes: "查看JSON详情" and "查看Markdown详情"
-   - Implemented Dialog component for formatted content display
-   - JSON format shows in `<pre>` tags, Markdown renders with HTML formatting
+3. **Previous Session Features (Retained)**
+   - AI Model API Key Configuration
+   - Market Intelligence Agent Optimization
+   - Export Interface Improvements (JSON, Markdown, Word)
+   - Agent Output Viewing with Dialog components
 
 ## User Preferences
 
