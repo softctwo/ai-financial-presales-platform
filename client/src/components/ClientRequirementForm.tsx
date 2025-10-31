@@ -170,7 +170,7 @@ export default function ClientRequirementForm() {
                 <SelectValue placeholder="选择监管类型" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="cbrc">银保监会监管报送</SelectItem>
+                <SelectItem value="cbrc">国家金融监管总局监管报送</SelectItem>
                 <SelectItem value="pboc">央行监管报送</SelectItem>
                 <SelectItem value="csrc">证监会监管报送</SelectItem>
                 <SelectItem value="multiple">多监管机构报送</SelectItem>

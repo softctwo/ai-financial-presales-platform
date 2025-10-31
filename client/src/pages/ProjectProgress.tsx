@@ -34,6 +34,53 @@ export default function ProjectProgress() {
     refetchInterval: 3000, // 每3秒刷新一次
   });
 
+  // 行业类型映射
+  const getIndustryLabel = (industry: string): string => {
+    const industryMap: Record<string, string> = {
+      'banking': '银行业',
+      'insurance': '保险业',
+      'securities': '证券业',
+      'trust': '信托业',
+      'funds': '基金业',
+      'other': '其他金融机构'
+    };
+    return industryMap[industry] || industry;
+  };
+
+  // 监管类型映射
+  const getRegulatoryTypeLabel = (type: string): string => {
+    const typeMap: Record<string, string> = {
+      'cbrc': '国家金融监管总局监管报送',
+      'pboc': '央行监管报送',
+      'csrc': '证监会监管报送',
+      'multiple': '多监管机构报送',
+      'custom': '定制监管方案'
+    };
+    return typeMap[type] || type;
+  };
+
+  // 时间要求映射
+  const getTimelineLabel = (timeline: string): string => {
+    const timelineMap: Record<string, string> = {
+      'urgent': '1-2周（紧急）',
+      'standard': '1个月（标准）',
+      'extended': '3个月（充足）',
+      'flexible': '时间灵活'
+    };
+    return timelineMap[timeline] || timeline;
+  };
+
+  // 格式化预算显示
+  const formatBudget = (budget: string): string => {
+    if (!budget) return '';
+    // 如果预算已经包含"万元"或"元"，直接返回
+    if (budget.includes('万元') || budget.includes('元')) {
+      return budget;
+    }
+    // 否则添加"万元"单位
+    return `${budget}万元`;
+  };
+
   // 将JSON对象转换为Markdown格式的辅助函数
   const convertJsonToMarkdown = (obj: any, level: number = 0): string => {
     if (!obj) return "";
@@ -291,22 +338,22 @@ export default function ProjectProgress() {
           <div className="grid grid-cols-2 gap-4 text-sm">
             <div>
               <span className="text-muted-foreground">行业类型：</span>
-              <span className="font-medium">{project.industry}</span>
+              <span className="font-medium">{getIndustryLabel(project.industry)}</span>
             </div>
             <div>
               <span className="text-muted-foreground">监管类型：</span>
-              <span className="font-medium">{project.regulatoryType}</span>
+              <span className="font-medium">{getRegulatoryTypeLabel(project.regulatoryType)}</span>
             </div>
             {requirement?.budget && (
               <div>
                 <span className="text-muted-foreground">预算：</span>
-                <span className="font-medium">{requirement.budget}</span>
+                <span className="font-medium">{formatBudget(requirement.budget)}</span>
               </div>
             )}
             {requirement?.timeline && (
               <div>
                 <span className="text-muted-foreground">时间：</span>
-                <span className="font-medium">{requirement.timeline}</span>
+                <span className="font-medium">{getTimelineLabel(requirement.timeline)}</span>
               </div>
             )}
           </div>

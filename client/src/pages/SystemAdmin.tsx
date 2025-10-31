@@ -54,16 +54,22 @@ interface AuditLog {
 }
 
 const PROVIDER_OPTIONS = [
-  { value: "gemini-2.5-pro", label: "Gemini 2.5 Pro" },
-  { value: "kimi-k2", label: "Kimi K2" },
-  { value: "glm-4.6", label: "GLM-4.6" },
-  { value: "minimax-domestic", label: "Minimax 国内版" },
-  { value: "minimax-international", label: "Minimax 国际版" },
-  { value: "deepseek-chat", label: "DeepSeek Chat" },
-  { value: "kat-coder", label: "Kat-coder" },
-  { value: "longcat", label: "Longcat" },
-  { value: "openrouter", label: "OpenRouter" }
+  { value: "gemini-2.5-pro", label: "Gemini 2.5 Pro", company: "Google" },
+  { value: "kimi-k2", label: "Kimi K2", company: "Moonshot AI（月之暗面）" },
+  { value: "glm-4.6", label: "GLM-4.6", company: "智谱AI" },
+  { value: "minimax-domestic", label: "Minimax 国内版", company: "Minimax（国内）" },
+  { value: "minimax-international", label: "Minimax 国际版", company: "Minimax（国际）" },
+  { value: "deepseek-chat", label: "DeepSeek Chat", company: "DeepSeek" },
+  { value: "kat-coder", label: "Kat-coder", company: "Kata" },
+  { value: "longcat", label: "Longcat", company: "LongCat" },
+  { value: "openrouter", label: "OpenRouter", company: "OpenRouter" }
 ];
+
+// 获取模型提供商公司名称
+const getProviderCompany = (provider: string): string => {
+  const option = PROVIDER_OPTIONS.find(opt => opt.value === provider);
+  return option?.company || provider;
+};
 
 export default function SystemAdmin() {
   const { toast } = useToast();
@@ -469,7 +475,7 @@ export default function SystemAdmin() {
                               {model.isActive ? "激活" : "禁用"}
                             </Badge>
                           </div>
-                          <CardDescription>{model.provider}</CardDescription>
+                          <CardDescription>{getProviderCompany(model.provider)}</CardDescription>
                         </div>
                         <div className="flex gap-2">
                           {!model.isDefault && (
