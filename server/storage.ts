@@ -71,6 +71,7 @@ export interface IStorage {
   // Task Outputs
   createTaskOutput(output: InsertTaskOutput): Promise<TaskOutput>;
   getTaskOutputsByTaskId(taskId: number): Promise<TaskOutput[]>;
+  deleteTaskOutputs(taskId: number): Promise<void>;
 
   // Knowledge Base
   createKnowledgeBase(kb: InsertKnowledgeBase): Promise<KnowledgeBase>;
@@ -230,6 +231,10 @@ export class DbStorage implements IStorage {
       .from(taskOutputs)
       .where(eq(taskOutputs.taskId, taskId))
       .orderBy(desc(taskOutputs.createdAt));
+  }
+
+  async deleteTaskOutputs(taskId: number): Promise<void> {
+    await db.delete(taskOutputs).where(eq(taskOutputs.taskId, taskId));
   }
 
   // Knowledge Base

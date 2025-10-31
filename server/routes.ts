@@ -314,6 +314,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // 智能体任务迭代优化
+  app.post("/api/tasks/:id/iterate", async (req, res) => {
+    try {
+      const taskId = parseInt(req.params.id);
+      const task = await storage.getAgentTask(taskId);
+      
+      if (!task) {
+        return res.status(404).json({ success: false, error: "任务不存在" });
+      }
+
+      // 检查任务状态，防止并发执行
+      if (task.status === "running" || task.status === "pending") {
+        return res.status(409).json({ 
+          success: false, 
+          error: "任务正在执行中，请稍后再试" 
+        });
+      }
+
+      const project = await storage.getProject(task.projectId);
+      if (!project) {
+        return res.status(404).json({ success: false, error: "项目不存在" });
+      }
+
+      const requirement = await storage.getRequirementByProjectId(task.projectId);
+      if (!requirement) {
+        return res.status(404).json({ success: false, error: "需求不存在" });
+      }
+
+      // 删除旧输出
+      await storage.deleteTaskOutputs(taskId);
+
+      // 重置任务状态
+      await storage.updateAgentTaskStatus(taskId, "pending", 0, undefined);
+
+      // 后台异步重新执行该智能体任务
+      runSingleAgent(task.projectId, task.agentType, requirement, project).catch(error => {
+        console.error("Agent iteration error:", error);
+      });
+
+      res.json({
+        success: true,
+        message: "智能体迭代任务已启动"
+      });
+    } catch (error) {
+      console.error("Error iterating task:", error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : "迭代任务失败"
+      });
+    }
+  });
+
   // 获取知识库
   app.get("/api/knowledge", async (req, res) => {
     try {
@@ -460,6 +512,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // 获取RAG文档详情（包含分块信息）
+  app.get("/api/rag/documents/:id/details", async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const documents = await storage.getAllKnowledgeDocuments();
+      const document = documents.find(d => d.id === documentId);
+      
+      if (!document) {
+        return res.status(404).json({ error: "文档不存在" });
+      }
+
+      const chunks = await storage.getKnowledgeChunksByDocumentId(documentId);
+      
+      res.json({ 
+        success: true, 
+        document,
+        chunks,
+        stats: {
+          totalChunks: chunks.length,
+          avgChunkLength: chunks.length > 0 
+            ? Math.round(chunks.reduce((sum, c) => sum + c.text.length, 0) / chunks.length)
+            : 0
+        }
+      });
+    } catch (error) {
+      console.error("获取文档详情失败:", error);
+      res.status(500).json({ 
+        error: error instanceof Error ? error.message : "获取文档详情失败" 
+      });
+    }
+  });
+
   // RAG查询API
   app.post("/api/rag/query", async (req, res) => {
     try {
@@ -583,6 +667,244 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   return httpServer;
+}
+
+// 执行单个智能体（用于迭代优化）
+async function runSingleAgent(projectId: number, agentType: string, requirement: any, project: any) {
+  try {
+    const tasks = await storage.getAgentTasksByProjectId(projectId);
+    const task = tasks.find(t => t.agentType === agentType);
+    
+    if (!task) {
+      throw new Error(`任务类型 ${agentType} 未找到`);
+    }
+
+    // 获取前置任务的输出（用于需要依赖的智能体）
+    const allTasksWithOutputs = await Promise.all(
+      tasks.map(async (t) => {
+        const outputs = await storage.getTaskOutputsByTaskId(t.id);
+        return {
+          agentType: t.agentType,
+          outputs: outputs.length > 0 ? outputs[0].content : null
+        };
+      })
+    );
+
+    const getOutput = (type: string) => {
+      const taskOutput = allTasksWithOutputs.find(t => t.agentType === type);
+      return taskOutput?.outputs;
+    };
+
+    // 根据智能体类型执行相应的逻辑
+    switch (agentType) {
+      case "market_intelligence": {
+        await storage.updateAgentTaskStatus(task.id, "running", 0, "正在重新收集市场情报...");
+        broadcastProjectUpdate(projectId, "analyzing", agentType, 0);
+        
+        const marketIntelligence = new MarketIntelligenceAgent();
+        const result = await marketIntelligence.analyze({
+          industry: project.industry,
+          regulatoryType: project.regulatoryType,
+          requirementDescription: requirement.description,
+          competitorAnalysis: true
+        }, async (progress, message) => {
+          await storage.updateAgentTaskStatus(task.id, "running", progress, message);
+          broadcastProjectUpdate(projectId, "analyzing", agentType, progress);
+        });
+
+        await storage.createTaskOutput({
+          taskId: task.id,
+          outputType: "intelligence",
+          content: result,
+          summary: result.summary
+        });
+
+        await storage.completeAgentTask(task.id);
+        broadcastProjectUpdate(projectId, "analyzing", agentType, 100);
+        break;
+      }
+
+      case "business_analyst": {
+        await storage.updateAgentTaskStatus(task.id, "running", 0, "正在重新分析客户需求...");
+        broadcastProjectUpdate(projectId, "analyzing", agentType, 0);
+        
+        const businessAnalyst = new BusinessAnalystAgent();
+        const result = await businessAnalyst.analyze({
+          clientName: project.clientName,
+          industry: project.industry,
+          regulatoryType: project.regulatoryType,
+          description: requirement.description,
+          budget: requirement.budget,
+          timeline: requirement.timeline,
+          tags: requirement.tags
+        }, async (progress, message) => {
+          await storage.updateAgentTaskStatus(task.id, "running", progress, message);
+          broadcastProjectUpdate(projectId, "analyzing", agentType, progress);
+        });
+
+        await storage.createTaskOutput({
+          taskId: task.id,
+          outputType: "analysis",
+          content: result,
+          summary: result.summary
+        });
+
+        await storage.completeAgentTask(task.id);
+        broadcastProjectUpdate(projectId, "analyzing", agentType, 100);
+        break;
+      }
+
+      case "solution_designer": {
+        const analysisResult = getOutput("business_analyst");
+        if (!analysisResult) {
+          throw new Error("业务分析结果不存在，无法重新执行方案设计");
+        }
+
+        await storage.updateAgentTaskStatus(task.id, "running", 0, "正在重新设计技术方案...");
+        broadcastProjectUpdate(projectId, "analyzing", agentType, 0);
+        
+        const solutionDesigner = new SolutionDesignerAgent();
+        const result = await solutionDesigner.design({
+          projectName: project.name,
+          businessAnalysis: analysisResult,
+          clientRequirements: requirement.description,
+          budget: requirement.budget,
+          timeline: requirement.timeline
+        }, async (progress, message) => {
+          await storage.updateAgentTaskStatus(task.id, "running", progress, message);
+          broadcastProjectUpdate(projectId, "analyzing", agentType, progress);
+        });
+
+        await storage.createTaskOutput({
+          taskId: task.id,
+          outputType: "solution",
+          content: result,
+          summary: result.summary
+        });
+
+        await storage.completeAgentTask(task.id);
+        broadcastProjectUpdate(projectId, "analyzing", agentType, 100);
+        break;
+      }
+
+      case "cost_estimator": {
+        const designResult = getOutput("solution_designer");
+        if (!designResult) {
+          throw new Error("方案设计结果不存在，无法重新执行成本估算");
+        }
+
+        await storage.updateAgentTaskStatus(task.id, "running", 0, "正在重新进行成本估算...");
+        broadcastProjectUpdate(projectId, "analyzing", agentType, 0);
+        
+        const costEstimator = new CostEstimatorAgent();
+        const result = await costEstimator.estimate({
+          projectName: project.name,
+          solutionDesign: designResult,
+          timeline: requirement.timeline
+        }, async (progress, message) => {
+          await storage.updateAgentTaskStatus(task.id, "running", progress, message);
+          broadcastProjectUpdate(projectId, "analyzing", agentType, progress);
+        });
+
+        await storage.createTaskOutput({
+          taskId: task.id,
+          outputType: "cost_estimate",
+          content: result,
+          summary: result.summary
+        });
+
+        await storage.completeAgentTask(task.id);
+        broadcastProjectUpdate(projectId, "analyzing", agentType, 100);
+        break;
+      }
+
+      case "project_manager": {
+        const analysisResult = getOutput("business_analyst");
+        const designResult = getOutput("solution_designer");
+        const costResult = getOutput("cost_estimator");
+
+        if (!analysisResult || !designResult || !costResult) {
+          throw new Error("前置任务结果不完整，无法重新执行项目管理规划");
+        }
+
+        await storage.updateAgentTaskStatus(task.id, "running", 0, "正在重新制定项目计划...");
+        broadcastProjectUpdate(projectId, "analyzing", agentType, 0);
+        
+        const projectManager = new ProjectManagerAgent();
+        const result = await projectManager.plan({
+          projectName: project.name,
+          businessAnalysis: analysisResult,
+          solutionDesign: designResult,
+          costEstimation: costResult,
+          timeline: requirement.timeline
+        }, async (progress, message) => {
+          await storage.updateAgentTaskStatus(task.id, "running", progress, message);
+          broadcastProjectUpdate(projectId, "analyzing", agentType, progress);
+        });
+
+        await storage.createTaskOutput({
+          taskId: task.id,
+          outputType: "plan",
+          content: result,
+          summary: result.summary
+        });
+
+        await storage.completeAgentTask(task.id);
+        broadcastProjectUpdate(projectId, "analyzing", agentType, 100);
+        break;
+      }
+
+      case "document_generator": {
+        const analysisResult = getOutput("business_analyst");
+        const designResult = getOutput("solution_designer");
+        const costResult = getOutput("cost_estimator");
+
+        if (!analysisResult || !designResult || !costResult) {
+          throw new Error("前置任务结果不完整，无法重新生成文档");
+        }
+
+        await storage.updateAgentTaskStatus(task.id, "running", 0, "正在重新生成项目文档...");
+        broadcastProjectUpdate(projectId, "analyzing", agentType, 0);
+        
+        const documentGenerator = new DocumentGeneratorAgent();
+        const result = await documentGenerator.generate({
+          projectName: project.name,
+          clientName: project.clientName,
+          businessAnalysis: analysisResult,
+          solutionDesign: designResult,
+          costEstimation: costResult,
+          documentType: "all"
+        }, async (progress, message) => {
+          await storage.updateAgentTaskStatus(task.id, "running", progress, message);
+          broadcastProjectUpdate(projectId, "analyzing", agentType, progress);
+        });
+
+        await storage.createTaskOutput({
+          taskId: task.id,
+          outputType: "document",
+          content: result,
+          summary: result.summary
+        });
+
+        await storage.completeAgentTask(task.id);
+        broadcastProjectUpdate(projectId, "analyzing", agentType, 100);
+        break;
+      }
+
+      default:
+        throw new Error(`未知的智能体类型: ${agentType}`);
+    }
+
+  } catch (error) {
+    console.error(`智能体 ${agentType} 迭代执行失败:`, error);
+    const task = await storage.getAgentTasksByProjectId(projectId);
+    const failedTask = task.find(t => t.agentType === agentType);
+    if (failedTask) {
+      await storage.updateAgentTaskStatus(failedTask.id, "failed", 0, `执行失败: ${error instanceof Error ? error.message : "未知错误"}`);
+      broadcastProjectUpdate(projectId, "failed", agentType, 0, "执行失败");
+    }
+    throw error;
+  }
 }
 
 // 智能体工作流程

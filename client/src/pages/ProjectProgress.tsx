@@ -1,5 +1,5 @@
 import { useParams, useLocation } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useState } from "react";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 export default function ProjectProgress() {
   const { id } = useParams();
@@ -32,6 +33,30 @@ export default function ProjectProgress() {
   const { data, isLoading, refetch } = useQuery({
     queryKey: [`/api/projects/${id}`],
     refetchInterval: 3000, // 每3秒刷新一次
+  });
+
+  // 智能体迭代优化mutation
+  const iterateTaskMutation = useMutation({
+    mutationFn: async (taskId: number) => {
+      return await apiRequest(`/api/tasks/${taskId}/iterate`, {
+        method: "POST"
+      });
+    },
+    onSuccess: () => {
+      toast({
+        title: "迭代优化已启动",
+        description: "智能体正在重新执行，请稍候...",
+      });
+      // 刷新项目数据
+      queryClient.invalidateQueries({ queryKey: [`/api/projects/${id}`] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "迭代优化失败",
+        description: error.message || "启动迭代任务时发生错误",
+        variant: "destructive",
+      });
+    }
   });
 
   // 行业类型映射
@@ -391,16 +416,12 @@ export default function ProjectProgress() {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => {
-                            toast({
-                              title: "迭代优化功能",
-                              description: "智能体将基于上次输出进行优化改进",
-                            });
-                          }}
+                          onClick={() => iterateTaskMutation.mutate(task.id)}
+                          disabled={iterateTaskMutation.isPending}
                           data-testid={`button-iterate-${task.id}`}
                         >
-                          <RefreshCw className="w-3 h-3 mr-1" />
-                          迭代优化
+                          <RefreshCw className={`w-3 h-3 mr-1 ${iterateTaskMutation.isPending ? "animate-spin" : ""}`} />
+                          {iterateTaskMutation.isPending ? "正在启动..." : "迭代优化"}
                         </Button>
                       )}
                     </div>
